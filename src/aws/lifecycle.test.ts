@@ -177,6 +177,22 @@ describe("LifecycleClient.markActive", () => {
     expect((err as Error).name).toBe("AbortError");
     expect(calls).toBe(1);
   });
+
+  it("rejects with the signal's reason when aborted mid-request", async () => {
+    const ac = new AbortController();
+    const reason = new Error("caller gave up");
+    const c = client(
+      api({
+        // As the SDK does: the request rejects with its own AbortError.
+        transactWriteItems: (_input, signal) =>
+          new Promise((_res, rej) => {
+            signal?.addEventListener("abort", () => rej(Object.assign(new Error("Request aborted"), { name: "AbortError" })));
+            ac.abort(reason);
+          }),
+      }),
+    );
+    await expect(c.markActive("spawn", "us-west-2", ac.signal)).rejects.toBe(reason);
+  });
 });
 
 describe("the stored forms libs uses", () => {

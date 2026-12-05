@@ -249,6 +249,18 @@ export class LifecycleClient {
    * its reason.
    */
   async markActive(tool: string, scope: string, signal?: AbortSignal): Promise<void> {
+    try {
+      await this.activate(tool, scope, signal);
+    } catch (err) {
+      // An abort mid-request surfaces as the SDK's AbortError: the reason is
+      // the caller's.
+      if (signal?.aborted) throw signal.reason;
+      throw err;
+    }
+  }
+
+  /** libs activate, for MarkActive (no hold, no creator mark). */
+  private async activate(tool: string, scope: string, signal?: AbortSignal): Promise<void> {
     const { api, region, key } = await this.target(tool, scope);
     const start = this.now();
     let missing = 0;
