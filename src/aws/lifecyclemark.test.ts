@@ -168,7 +168,7 @@ describe("LifecycleMarker.mark", () => {
     expect(w.logger.debug.mock.calls.filter(([m]) => /not marking the global scope/.test(m))).toHaveLength(1);
   });
 
-  it("never rejects, logs one line, and a refusal of one table doesn't stop the other", async () => {
+  it("never rejects, logs one line per table, and a refusal of one table doesn't stop the other", async () => {
     const w = world((region) => (region === "us-east-1" ? awsError("AccessDeniedException", "denied by an SCP") : undefined));
     await expect(w.marker.mark(dev, "us-west-2", both)).resolves.toBeUndefined();
     w.advance(CACHE_FOR_MS);
@@ -177,7 +177,7 @@ describe("LifecycleMarker.mark", () => {
     expect(w.calls.map((c) => c.region)).toStrictEqual(["us-west-2", "us-east-1", "us-west-2"]);
     expect(w.logger.warn).toHaveBeenCalledTimes(1);
     const line = w.logger.warn.mock.calls[0][0] as string;
-    expect(line).toMatch(/could not mark spawn active .*denied by an SCP.*The launch goes on/);
+    expect(line).toMatch(/could not mark spawn active in the global scope \(us-east-1\).*denied by an SCP.*the launch goes on/);
     for (const a of REQUIRED_ACTIONS) expect(line).toContain(a);
     expect(line).toContain(TABLE_ARN_PATTERN);
   });
@@ -221,12 +221,28 @@ describe("LifecycleMarker.mark", () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("never rejects, even when the logger throws", async () => {
-    const w = world(() => awsError("AccessDeniedException"));
+  it("never rejects, and a logger that throws can't skip the global scope", async () => {
+    const w = world((region) => (region === "us-west-2" ? awsError("AccessDeniedException") : undefined));
     w.logger.warn.mockImplementation(() => {
       throw new Error("logger broke");
     });
+    w.logger.debug.mockImplementation(() => {
+      throw new Error("logger broke");
+    });
     await expect(w.marker.mark(dev, "us-west-2", both)).resolves.toBeUndefined();
+    expect(w.calls.map((c) => c.key)).toStrictEqual(["tool#spawn#us-west-2", "tool#spawn#global"]);
+  });
+
+  it("logs each kind of failure once per table, so a later refusal is never silent", async () => {
+    const w = world((_r, _k, n) => (n === 1 ? awsError("InternalServerError", "try again") : awsError("AccessDeniedException", "denied")));
+    await w.marker.mark(dev, "us-west-2", ["us-west-2"]);
+    await w.marker.mark(dev, "us-west-2", ["us-west-2"]);
+    await w.marker.mark(dev, "us-west-2", ["us-west-2"]); // refused: not asked
+    expect(w.calls).toHaveLength(2);
+    const warns = w.logger.warn.mock.calls.map(([m]) => m as string);
+    expect(warns).toHaveLength(2);
+    expect(warns[0]).toMatch(/could not mark spawn active in us-west-2: .*try again.*the next launch tries again/);
+    expect(warns[1]).toMatch(/could not mark spawn active in us-west-2 in the shared-account lifecycle lease.*denied.*may not use the lease/);
   });
 
   it("shares one attempt among concurrent marks of a scope", async () => {
@@ -262,16 +278,96 @@ describe("LifecycleMarker.mark", () => {
       expect(w.slept.reduce((a, b) => a + b, 0)).toBe(600_000);
       expect(w.slept.every((ms) => ms === 10_000)).toBe(true);
       expect(w.calls[w.calls.length - 1]).toStrictEqual({ region: "us-east-1", key: "tool#spawn#global" });
-      // The wait is said once, past 30 s; the give-up once.
+      // The wait is said once, past 30 s; the give-up once, as what it is: a
+      // teardown running now, and what it may delete.
       const warns = w.logger.warn.mock.calls.map(([m]) => m as string);
       expect(warns).toHaveLength(2);
-      expect(warns[0]).toMatch(/^waiting for spawn's teardown lease in us-west-2/);
-      expect(warns[1]).toMatch(/gave up after 600s waiting on lease held by spawn-ttl-reaper\/us-east-1/);
+      expect(warns[0]).toMatch(/^waiting for a teardown that holds spawn's lifecycle lease in us-west-2 before launching/);
+      expect(warns[1]).toMatch(
+        /a teardown is running in us-west-2 right now: it holds spawn's lifecycle lease \(spawn-ttl-reaper\/us-east-1, heartbeat 2026-12-05T16:59:00\.123Z\), through all of the 600s this launch waited\. The launch goes on without the lease.*may delete spawn's resources in us-west-2/,
+      );
+      expect(warns[1]).not.toMatch(/unavailable/);
       // A wait is not a refusal: the next launch tries again.
       await w.marker.mark(dev, "us-west-2", ["us-west-2"]);
       expect(w.calls.filter((c) => c.region === "us-west-2")).toHaveLength(122);
     },
   );
+
+  it("bounds the whole mark at 10 minutes: a second blocked scope gets one attempt, not 10 more minutes", async () => {
+    const s = libs.scenarios.find((x: { name: string }) => x.name === "live-lease-waits-then-gives-up");
+    const cancel = s.calls[0].error;
+    const w = world(
+      () => new TransactionCanceledException({ message: cancel.message, $metadata: {}, CancellationReasons: cancel.CancellationReasons }),
+    );
+    await w.marker.mark(dev, "us-west-2", both);
+    expect(w.slept.reduce((a, b) => a + b, 0)).toBe(600_000);
+    expect(w.calls.filter((c) => c.region === "us-west-2")).toHaveLength(61);
+    // Global: its one attempt, then a second at once that gives up.
+    expect(w.calls.filter((c) => c.region === "us-east-1")).toHaveLength(2);
+    const warns = w.logger.warn.mock.calls.map(([m]) => m as string);
+    expect(warns.filter((m) => /a teardown is running/.test(m))).toHaveLength(2);
+    expect(warns[warns.length - 1]).toMatch(
+      /in the global scope \(us-east-1\) right now.*this launch's wait was already spent on another scope.*the IAM instance profile this launch runs on/,
+    );
+  });
+
+  it("gives the second scope what the first left of the budget", async () => {
+    const s = libs.scenarios.find((x: { name: string }) => x.name === "live-lease-waits-then-gives-up");
+    const cancel = s.calls[0].error;
+    // The region's teardown lets go after 4 minutes; the global one never does.
+    const w = world((region, _k, n) =>
+      region === "us-west-2" && n > 25
+        ? undefined
+        : new TransactionCanceledException({ message: cancel.message, $metadata: {}, CancellationReasons: cancel.CancellationReasons }),
+    );
+    await w.marker.mark(dev, "us-west-2", both);
+    expect(w.calls.filter((c) => c.region === "us-west-2")).toHaveLength(26);
+    expect(w.slept.reduce((a, b) => a + b, 0)).toBe(600_000);
+  });
+
+  it("words the wait by what blocks it, and counts each mark's wait afresh", async () => {
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    let clock = Date.UTC(2026, 11, 5, 17, 0, 0);
+    let tx = 0;
+    let describes = 0;
+    const live = new TransactionCanceledException({
+      message: "cancelled",
+      $metadata: {},
+      CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }],
+    });
+    const m = new LifecycleMarker({
+      logger,
+      now: () => clock,
+      sleep: async (ms) => void (clock += ms),
+      factory: () => ({
+        // First mark: no table, created over 40 s. Then two marks that each
+        // wait 20 s on a lease.
+        transactWriteItems: async () => {
+          tx++;
+          if (tx === 1) throw awsError("ResourceNotFoundException");
+          if ([3, 4, 6, 7].includes(tx)) throw live;
+          return {};
+        },
+        describeTable: async () =>
+          describes++ === 0 ? Promise.reject(awsError("ResourceNotFoundException")) : { Table: { TableStatus: describes > 21 ? "ACTIVE" : "CREATING" } },
+        createTable: async () => ({ TableDescription: { TableStatus: "CREATING" } }),
+        deleteItem: async () => ({}),
+      }),
+    });
+    await m.mark(dev, "us-west-2", ["us-west-2"]);
+    expect(logger.warn.mock.calls.map(([x]) => x)).toStrictEqual([
+      expect.stringMatching(/^waiting for the new lifecycle table for us-west-2 to be created before launching/),
+    ]);
+    clock += CACHE_FOR_MS;
+    await m.mark(dev, "us-west-2", ["us-west-2"]);
+    clock += CACHE_FOR_MS;
+    await m.mark(dev, "us-west-2", ["us-west-2"]);
+    // 20 s each: under the notice, though 40 s in all.
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.debug.mock.calls.map(([x]) => x)).toContain(
+      "lifecyclemark: waiting for a teardown that holds spawn's lifecycle lease in us-west-2",
+    );
+  });
 
   it("stops at once when the caller aborts, without counting it as a failure", async () => {
     const live = new TransactionCanceledException({

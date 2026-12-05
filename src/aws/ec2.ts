@@ -36,7 +36,7 @@ import { lookupElasticIp } from "./eip.js";
 import { resolveByName } from "../core/resolve.js";
 import type { ElasticIpLookup } from "../core/notices.js";
 import { SCOPE_GLOBAL } from "./lifecycle.js";
-import { LifecycleMarker, arnPartition, leaseClients, type LeaseLogger } from "./lifecyclemark.js";
+import { DEFAULT_LEASE_LOGGER, LifecycleMarker, arnPartition, leaseClients, type LeaseLogger } from "./lifecyclemark.js";
 
 export interface EC2ProviderOptions {
   region: string;
@@ -82,8 +82,10 @@ export interface EC2ProviderOptions {
    */
   lifecycleLease?: boolean;
   /**
-   * Where the lifecycle lease's one diagnostic line goes (a failed mark, once
-   * per provider; a wait on a teardown past 30 s). Default `console`.
+   * Where the lifecycle lease's lines go: a failed mark (once per kind of
+   * failure and table region, per provider) and a wait past 30 s as `warn`, the
+   * rest as `debug`. Default: `warn` to `console.warn` (stderr under Node) and
+   * nothing else, so stdout stays clean.
    */
   logger?: LeaseLogger;
 }
@@ -133,7 +135,7 @@ export class EC2Provider implements Provider {
           secretAccessKey: opts.secretAccessKey,
           sessionToken: opts.sessionToken,
         }),
-        logger: opts.logger ?? console,
+        logger: opts.logger ?? DEFAULT_LEASE_LOGGER,
       });
     }
   }
@@ -270,13 +272,15 @@ export class EC2Provider implements Provider {
 
     // Leave no trace (spawn-ts#143): mark spawn active in the lifecycle lease
     // before the one create, after every refusal. The launch region, and the
-    // global scope, since the instance runs on an IAM instance profile the
-    // global teardown would otherwise be free to delete. It never rejects; it
-    // waits (up to 10 min) only while a teardown holds the lease.
+    // global scope when the instance runs on an IAM instance profile, a global
+    // resource the global teardown would otherwise be free to delete (Go marks
+    // global where it sets up the profile a launch uses). It never rejects; it
+    // waits (10 min at most, both scopes together) only while something blocks
+    // the mark, a teardown's lease above all.
     await this.lease?.mark(
       { accountId: identity.accountId, partition: arnPartition(identity.userArn) },
       this.opts.region,
-      [this.opts.region, SCOPE_GLOBAL],
+      this.opts.iamInstanceProfile ? [this.opts.region, SCOPE_GLOBAL] : [this.opts.region],
       signal,
     );
     signal?.throwIfAborted();

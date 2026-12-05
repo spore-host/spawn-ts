@@ -11,7 +11,7 @@ import {
 import { EC2Provider } from "../aws/ec2.js";
 import { SpawnClient, type SpawnEvent } from "./client.js";
 import { MockProvider } from "./mock.js";
-import { SpawnError, awsErrorCode, describeSpawnError, isAmbiguousLaunchError, toSpawnError } from "./errors.js";
+import { SpawnError, awsErrorCode, describeSpawnError, toSpawnError } from "./errors.js";
 
 /** What an AWS SDK v3 client throws: `name` is the code, plus $fault/$metadata. */
 function awsError(code: string, message: string, status = 400): Error {
@@ -66,20 +66,10 @@ describe("awsErrorCode / toSpawnError", () => {
     expect(toSpawnError(new Error("something else"), "stop")).toMatchObject({ code: "Unknown", aws: false });
   });
 
-  it("codes a launch its caller aborted, which created nothing (spawn-ts#143)", async () => {
-    const e = toSpawnError(new DOMException("This operation was aborted", "AbortError"), "launch");
-    expect(e).toMatchObject({ code: "Aborted", aws: false });
-    expect(toSpawnError(new DOMException("timed out", "TimeoutError"), "launch").code).toBe("Aborted");
-    expect(describeSpawnError(e)).toBe("Cancelled before AWS was asked to launch.");
-    // Definite: a retry mints a new token.
-    expect(isAmbiguousLaunchError(e)).toBe(false);
-    const c = new SpawnClient({ provider: new MockProvider() });
-    await expect(c.launch({ name: "job", ttl: "1h" }, { signal: AbortSignal.abort() })).rejects.toMatchObject({
-      code: "Aborted",
-      operation: "launch",
-    });
-    await c.refresh();
-    expect(c.list()).toStrictEqual([]);
+  it("never infers Aborted from an error's name", () => {
+    // Only SpawnClient, from the caller's own signal, codes a launch Aborted.
+    expect(toSpawnError(new DOMException("This operation was aborted", "AbortError"), "launch").code).toBe("Unknown");
+    expect(toSpawnError(new DOMException("timed out", "TimeoutError"), "launch").code).toBe("Unknown");
   });
 
   it("says in words what failed, naming the action", () => {

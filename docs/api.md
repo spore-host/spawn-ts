@@ -157,11 +157,17 @@ best-effort) and `ssm:GetParameter` on
 > [`evaluateBounds`](../src/core/bounds.ts). The mock backend never throws.
 
 > **`signal`** abandons a launch before anything is created: it rejects with a
-> `SpawnError` of code `Aborted`, which `isAmbiguousLaunchError` calls definite.
-> It is checked before the first AWS call and again just before `RunInstances`,
-> and it ends a wait on the [lifecycle lease](#the-lifecycle-lease-143). A
-> `RunInstances` already sent is not interrupted. Concurrent calls with one
-> `clientToken` share the first call's request, and so its signal.
+> `SpawnError` of code `Aborted` (its `cause` is the signal's reason), which
+> `isAmbiguousLaunchError` calls definite. The code comes from the caller's own
+> signal, never from an error's name. The signal is checked before the first AWS
+> call and again just before `RunInstances`, and it ends a wait on the
+> [lifecycle lease](#the-lifecycle-lease-143). A `RunInstances` already sent is
+> not interrupted, and its failure keeps AWS's code. Concurrent calls with one
+> `clientToken` share one request, and each caller's signal is its own: a caller
+> that aborts is rejected alone, and the request is abandoned only once every
+> caller's signal has aborted (a caller with no signal never abandons it). For
+> the callers still waiting the launch goes on, so an aborted caller of a
+> shared launch should keep its token if it launches the same thing again.
 
 > **`extend`** adds the duration to the current deadline (so stop/start buys
 > nothing), but never returns a deadline earlier than `now + by` — extending an
@@ -182,17 +188,19 @@ torn down for idleness until spawn-ts marks. And a teardown that holds the lease
 blocks the mark, which keeps the launch from racing a teardown that is deleting
 spawn's shared resources.
 
-A launch marks two scopes: the launch region, and `global`, because the
-instance runs on an IAM instance profile, which the global teardown would
-otherwise be free to delete.
+A launch marks the launch region, and also `global` when it runs on an IAM
+instance profile (`iamInstanceProfile`), a global resource the global teardown
+would otherwise be free to delete. That mirrors Go, which marks `global` where
+it sets up the profile a launch uses.
 
 | | |
 |---|---|
 | Protocol | `MarkActive` from `github.com/spore-host/libs/lifecycle` v0.57.0, ported in `src/aws/lifecycle.ts`: one `TransactWriteItems` of a `ConditionCheck` that the closing sentinel `table#closing` is absent and an `Update` of `tool#spawn#<scope>` (state `ACTIVE`, epoch+1, `activeAt`, `lastActivityAt`, `pulseAt`, the stamps; `idleSince`, a stale lease and `incomplete` removed) on condition that no live lease exists. A pulse, as Go spawn's launch writes, not a creator mark with an end. |
 | Contract | `src/aws/lifecycle.contract.test.ts` replays every request libs sends, and the answer it got, from `src/aws/testdata/lifecycle-markactive.libs-v0.57.0.json`. Regenerate with `scripts/gen-lifecycle-fixtures.sh` (see the [README](../README.md#regenerating-the-go-fixtures)). |
 | First mark in a region | creates the table, on demand, tagged `spore-host:managed-by=spore-host`, `spore-host:component=lifecycle`, `spore-host:scope=<region>`, `spore-host:owner=spawn-ts`, `spore-host:schema=1`, `spore-host:created`. Never `spore-host:role=service`. The reaper removes the table once no tool has an item in it. |
-| Never fails a launch | a refusal, an error or a timeout is one `warn` through `EC2ProviderOptions.logger` (default `console`) per provider, and the launch goes on. A table the identity was refused is not asked again by that provider; a refusal of one table doesn't stop the other. |
-| Waits | only while a teardown holds the lease (or the table is being created or deleted): every 10 s, for at most 10 minutes, as Go. A wait past 30 s is logged. The launch's `signal` ends it. |
+| Never fails a launch | the launch goes on whatever happens, as Go's does (`pkg/lifecyclemark` at v0.171.0: `Mark` returns nothing, L317; a `MarkActive` error, a wait timeout included, goes to `fail` and the loop continues, L374-376). Each kind of failure (a refusal, a wait on a teardown, a closing table, any other) is one `warn` through `EC2ProviderOptions.logger` per table region and provider, so a later refusal is never silent. The default logger sends warnings to `console.warn` (stderr under Node) and drops debug lines, so stdout stays clean. A table the identity was refused is not asked again by that provider; a refusal of one table doesn't stop the other, and neither does a logger that throws. |
+| A wait that runs out | means a teardown is running right now, not that the lease is unavailable. The launch goes on without the lease, so nothing fences it from that teardown: until the teardown's activity re-check sees the new instance, it may delete spawn's resources the launch uses (in the region, a spawn key pair; globally, the instance profile). The warning says so, naming the lease's owner. |
+| Waits | only while something blocks the mark (a teardown's lease, the table being created or deleted): every 10 s, for at most 10 minutes for the whole mark, region and global together. A scope gets what the scopes before it left, and always one attempt. A wait past 30 s in one mark is logged, worded by what it waits for. The launch's `signal` ends it. |
 | Caches | a successful mark stands for an hour per provider and scope; concurrent launches (a sweep's members) share one attempt. |
 | Skipped | an `endpoint` provider (substrate, localstack); `lifecycleLease: false`; the spore.host infra account `966362334030`; the global scope outside the `aws` partition (GovCloud, China, ISO), whose table in `us-east-1` those credentials can't reach. |
 
@@ -230,15 +238,20 @@ then never tears it down for idleness. `LIFECYCLE_LEASE_ACTIONS` and
 
 Divergences from Go, on purpose:
 
-- Go marks the global scope where it creates IAM (`SetupSporedIAMRole`), which a
-  default `spawn launch` does. spawn-ts creates no IAM but always launches on an
-  instance profile, so it marks the global scope on every launch.
+- Go marks the global scope where it sets up IAM (`SetupSporedIAMRole`,
+  `CreateOrGetInstanceProfile`), which a default `spawn launch` does. spawn-ts
+  creates no IAM, so it marks the global scope when a launch names an instance
+  profile, the global resource it then depends on.
+- Go gives each scope its own 10-minute wait, so a launch blocked in both can
+  wait 20. spawn-ts bounds the whole mark at 10.
 - Go marks at the top of `Client.Launch`, because what follows creates security
   groups, key pairs and profiles. spawn-ts creates nothing before
   `RunInstances`, so it marks after the checks, and a refused launch marks
   nothing.
-- Go writes a failed mark to its diagnostic log and reports it in `spawn doctor`.
-  A browser has neither, so spawn-ts warns once through the logger.
+- Go writes a failed mark to its diagnostic log, once per process, with one
+  wording for every failure, and reports it in `spawn doctor`. A browser has
+  neither, so spawn-ts warns through the logger, once per kind and table, and
+  says what each kind means.
 
 ## Status notices
 

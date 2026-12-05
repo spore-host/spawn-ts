@@ -86,6 +86,8 @@ function provider(over: Partial<ConstructorParameters<typeof EC2Provider>[0]> = 
     accessKeyId: "AKIA_TEST",
     secretAccessKey: "secret",
     identity: { accountId: "435415984226", userArn: "arn:aws:sts::435415984226:assumed-role/GitHubActions-spawn-ts-live-smoke/s" },
+    // As the live smoke launches: on spawn's instance profile, a global resource.
+    iamInstanceProfile: "spored-instance-profile",
     ...over,
   });
 }
@@ -109,7 +111,7 @@ const spec: LaunchSpec = {
 };
 
 describe("EC2Provider.launch and the lifecycle lease", () => {
-  it("marks the launch region and global, after every read and before RunInstances", async () => {
+  it("marks the launch region and global (it runs on a profile), after every read and before RunInstances", async () => {
     leaseClients();
     await provider({ logger: logger() }).launch(spec, Date.now());
     expect(events).toStrictEqual([
@@ -118,6 +120,12 @@ describe("EC2Provider.launch and the lifecycle lease", () => {
       "lease:us-east-1:tool#spawn#global",
       "ec2:RunInstancesCommand",
     ]);
+  });
+
+  it("marks only the launch region when the launch uses no instance profile", async () => {
+    leaseClients();
+    await provider({ logger: logger(), iamInstanceProfile: undefined }).launch(spec, Date.now());
+    expect(events.filter((e) => e.startsWith("lease:"))).toStrictEqual(["lease:us-west-2:tool#spawn#us-west-2"]);
   });
 
   it("marks once per hour per provider, not per launch", async () => {
@@ -147,15 +155,17 @@ describe("EC2Provider.launch and the lifecycle lease", () => {
     expect(events).toStrictEqual([]);
   });
 
-  it("launches anyway when the identity may not use the lease, and says so once", async () => {
+  it("launches anyway when the identity may not use the lease, and says so once per table", async () => {
     leaseClients(() => new DynamoDBServiceException({ name: "AccessDeniedException", message: "nope", $fault: "client", $metadata: {} }));
     const log = logger();
     const p = provider({ logger: log });
     const inst = await p.launch(spec, Date.now());
     await p.launch({ ...spec, clientToken: "spawn-ts-second" }, Date.now());
     expect(inst.instanceId).toBe("i-0lease");
-    expect(log.warn).toHaveBeenCalledTimes(1);
-    expect(log.warn.mock.calls[0][0]).toMatch(/could not mark spawn active.*nope/);
+    expect(log.warn.mock.calls.map(([m]) => m)).toStrictEqual([
+      expect.stringMatching(/could not mark spawn active in us-west-2 .*nope/),
+      expect.stringMatching(/could not mark spawn active in the global scope \(us-east-1\) .*nope/),
+    ]);
     // Both tables refused once each, never asked again.
     expect(events.filter((e) => e.startsWith("lease:"))).toStrictEqual([
       "lease:us-west-2:tool#spawn#us-west-2",
@@ -188,8 +198,8 @@ describe("EC2Provider.launch and the lifecycle lease", () => {
     expect(events.filter((e) => e === "lease:us-west-2:tool#spawn#us-west-2")).toHaveLength(61);
     expect(events.slice(-2)).toStrictEqual(["lease:us-east-1:tool#spawn#global", "ec2:RunInstancesCommand"]);
     expect(log.warn.mock.calls.map(([m]) => m)).toStrictEqual([
-      expect.stringMatching(/^waiting for spawn's teardown lease in us-west-2/),
-      expect.stringMatching(/gave up after 600s waiting on lease held by spawn-ttl-reaper\/us-east-1/),
+      expect.stringMatching(/^waiting for a teardown that holds spawn's lifecycle lease in us-west-2 before launching/),
+      expect.stringMatching(/a teardown is running in us-west-2 right now: it holds spawn's lifecycle lease \(spawn-ttl-reaper\/us-east-1/),
     ]);
   });
 
@@ -214,7 +224,23 @@ describe("EC2Provider.launch and the lifecycle lease", () => {
     expect(err).toMatchObject({ code: "Aborted", aws: false, operation: "launch" });
     expect(events).not.toContain("ec2:RunInstancesCommand");
     // The wait was said (it passed 30 s); the abort is not a failed mark.
-    expect(log.warn.mock.calls.map(([m]) => m)).toStrictEqual([expect.stringMatching(/^waiting for spawn's teardown lease/)]);
+    expect(log.warn.mock.calls.map(([m]) => m)).toStrictEqual([
+      expect.stringMatching(/^waiting for a teardown that holds spawn's lifecycle lease/),
+    ]);
+  });
+
+  it("by default writes warnings to console.warn and nothing to stdout", async () => {
+    const made = leaseClients(
+      () => new DynamoDBServiceException({ name: "InternalServerError", message: "try again", $fault: "server", $metadata: {} }),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const out = ["log", "info", "debug"].map((m) => vi.spyOn(console, m as "log").mockImplementation(() => undefined));
+    await provider({ region: "us-gov-west-1" }).launch({ ...spec, region: "us-gov-west-1" }, Date.now());
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/could not mark spawn active in us-gov-west-1/);
+    // The global skip outside the aws partition is a debug line: dropped.
+    expect(made).toStrictEqual(["us-gov-west-1"]);
+    for (const o of out) expect(o).not.toHaveBeenCalled();
   });
 
   it("an already-aborted launch makes no AWS call at all", async () => {

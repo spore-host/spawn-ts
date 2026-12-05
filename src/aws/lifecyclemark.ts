@@ -5,10 +5,11 @@
 //
 // Every spawn-ts path that creates something an idle teardown could later
 // delete calls mark first. Today that is one path, EC2Provider.launch, whose one
-// create is RunInstances. It marks the launch region and the global scope (the
-// instance runs on an IAM instance profile, a global resource the global
+// create is RunInstances. It marks the launch region, and the global scope when
+// the launch uses an IAM instance profile (a global resource the global
 // teardown would delete), as Go spawn's launch does (Client.Launch marks the
-// region, SetupSporedIAMRole the global scope). Until spawn-ts marked, every
+// region; SetupSporedIAMRole and CreateOrGetInstanceProfile, which a launch
+// calls to set up the profile it uses, mark global). Until spawn-ts marked, every
 // region stayed "lease unavailable" for an account only spawn-ts launched in,
 // so the idle teardown never fired there, and a teardown already holding the
 // lease was not fenced by a spawn-ts launch (spore-host/spawn#1657).
@@ -16,14 +17,18 @@
 // # A launch never fails because of the lease
 //
 // mark never rejects. Whatever goes wrong (the identity may not use the table,
-// DynamoDB is throttling, a teardown holds the lease past the 10 minute wait,
-// the network is down), it logs one line through the logger, once per marker
-// (one per EC2Provider: its credentials are fixed), and the launch goes on. A
-// table the identity was refused is not asked about again; a refusal of one
-// table (an SCP that denies us-east-1, say) does not stop the marks in another.
-// A successful mark stands in for the next one in the same scope for an hour,
-// and concurrent marks of one scope (a sweep's members) share one attempt. A
-// long wait is logged once it passes 30 s.
+// DynamoDB is throttling, a teardown holds the lease past the wait, the network
+// is down), it logs one line through the logger, once per kind of failure and
+// table region per marker (one marker per EC2Provider: its credentials are
+// fixed), and the launch goes on, as Go's does (pkg/lifecyclemark at v0.171.0:
+// Mark returns nothing, L317; a MarkActive error, a *WaitError included, goes
+// to fail and the loop continues, L374-376; Client.Launch then proceeds,
+// pkg/aws/client.go L676-677). A table the identity was refused is not asked
+// about again; a refusal of one table (an SCP that denies us-east-1, say) does
+// not stop the marks in another. The wait is bounded for the whole mark, region
+// and global together, at 10 minutes. A successful mark stands in for the next
+// one in the same scope for an hour, and concurrent marks of one scope (a
+// sweep's members) share one attempt. A wait is logged once it passes 30 s.
 //
 // Nothing is marked in spore.host's own infra account (966362334030): no idle
 // teardown runs there, and a mark would only leave a lifecycle table beside the
@@ -49,6 +54,7 @@ import {
   NoLeaseClientError,
   SCOPE_GLOBAL,
   TABLE_NAME,
+  WaitError,
   type LifecycleApi,
 } from "./lifecycle.js";
 
@@ -161,6 +167,13 @@ export interface LeaseLogger {
 }
 
 /**
+ * EC2Provider's default logger: warnings to `console.warn` (stderr under
+ * Node), debug and info dropped, so a Node consumer's stdout (JSON, an MCP
+ * stream) gets nothing from the lease.
+ */
+export const DEFAULT_LEASE_LOGGER: LeaseLogger = { warn: (message) => console.warn(message) };
+
+/**
  * The lease client for a region, or undefined for none: then nothing is
  * marked, silently, for the rest of the marker's life.
  */
@@ -190,6 +203,43 @@ interface Shared {
 }
 
 /**
+ * What a failed mark was. Each kind is logged once per table region, so a
+ * later failure of another kind (a refusal after a timeout, say) is never
+ * silent.
+ */
+type FailureKind = "refusal" | "teardown" | "closing" | "wait" | "other";
+
+/** The scope as a reader knows it. */
+function where(scope: string): string {
+  return scope === SCOPE_GLOBAL ? `the global scope (${CONTROL_REGION})` : scope;
+}
+
+/** What a wait is for, from LifecycleClient's `why`. */
+function waitingFor(why: string | undefined, scope: string): string {
+  switch (why) {
+    case "lease":
+      return `a teardown that holds spawn's lifecycle lease in ${where(scope)}`;
+    case "sentinel":
+      return `a teardown that is deleting the lifecycle table for ${where(scope)}`;
+    case "table CREATING":
+      return `the new lifecycle table for ${where(scope)} to be created`;
+    case "table DELETING":
+      return `the lifecycle table for ${where(scope)} to finish deleting`;
+    case "conflict":
+      return `other writes to spawn's lifecycle item for ${where(scope)}`;
+    default:
+      return `the lifecycle table for ${where(scope)}`;
+  }
+}
+
+/** What a teardown in scope could delete that a spawn-ts launch uses. */
+function atRisk(scope: string): string {
+  return scope === SCOPE_GLOBAL
+    ? "the IAM instance profile this launch runs on"
+    : `spawn's resources in ${scope} that this launch uses, such as a spawn key pair`;
+}
+
+/**
  * The marking state of one set of credentials (Go's marker; spawn-ts keeps one
  * per EC2Provider, whose credentials are fixed).
  */
@@ -202,8 +252,10 @@ export class LifecycleMarker {
   private readonly refused = new Set<string>();
   /** No table is asked: there is no client to mark with. */
   private refusedAll = false;
-  private logged = false;
+  /** The failures logged, by kind and table region. */
+  private readonly logged = new Set<string>();
   private loggedGlobal = false;
+  /** How long the scope's mark in flight has slept, for the 30 s notice. */
   private readonly waiting = new Map<string, number>();
   private readonly marked = new Map<string, number>();
   private readonly inflight = new Map<string, Shared>();
@@ -219,14 +271,17 @@ export class LifecycleMarker {
   /**
    * Records that spawn is about to create resources in each scope (a region,
    * or "global") of the caller's account. Call it before creating, then create.
-   * It never rejects. When signal aborts it stops waiting and resolves; the
-   * caller decides whether to create.
+   * It never rejects. It waits only while something blocks the mark (a
+   * teardown's lease, the table changing), and for no more than 10 minutes in
+   * all, whatever the number of scopes: each scope gets what the ones before
+   * it left. When signal aborts it stops waiting and resolves; the caller
+   * decides whether to create.
    */
   async mark(caller: LeaseCaller, cfgRegion: string, scopes: readonly string[], signal?: AbortSignal): Promise<void> {
     try {
       await this.markScopes(caller, cfgRegion, scopes, signal);
     } catch {
-      // Never a failed launch, whatever failed (a logger that throws included).
+      // Never a failed launch, whatever failed.
     }
   }
 
@@ -244,21 +299,33 @@ export class LifecycleMarker {
       todo = this.withoutGlobal(todo, cfgRegion, scopes);
       if (todo.length === 0) return;
     }
+    // One budget for the whole mark. Go gives each scope its own 10 minutes;
+    // a launch that waits twenty is one nobody waits for.
+    const deadline = now + DEFAULT_WAIT_TIMEOUT_MS;
     for (const s of todo) {
       if (signal?.aborted) return;
       // Refused earlier in this mark: a region's scope and global share us-east-1.
       if (this.refusedAll || this.refused.has(tableRegion(s))) continue;
-      await this.markShared(s, signal);
+      try {
+        await this.markShared(s, deadline, signal);
+      } catch {
+        // One scope's failure never skips the next.
+      }
     }
   }
 
-  /** Marks scope, or joins the mark of it already in flight. Leaves it when signal aborts. */
-  private async markShared(scope: string, signal?: AbortSignal): Promise<void> {
+  /**
+   * Marks scope, or joins the mark of it already in flight. Leaves it when
+   * signal aborts; a caller that joined another's mark also leaves at its own
+   * deadline (that mark, bounded by its own, goes on for the others).
+   */
+  private async markShared(scope: string, deadline: number, signal?: AbortSignal): Promise<void> {
     let sh = this.inflight.get(scope);
+    const joined = sh !== undefined;
     if (!sh) {
       const controller = new AbortController();
       const shared: Shared = { controller, waiters: 0, settled: false, done: Promise.resolve() };
-      shared.done = this.markOnce(scope, controller.signal).finally(() => {
+      shared.done = this.markOnce(scope, deadline, controller.signal).finally(() => {
         shared.settled = true;
         if (this.inflight.get(scope) === shared) this.inflight.delete(scope);
       });
@@ -267,30 +334,36 @@ export class LifecycleMarker {
     }
     sh.waiters++;
     try {
-      await untilAborted(sh.done, signal);
+      await settledOr(sh.done, signal, joined ? Math.max(0, deadline - this.now()) : undefined);
     } finally {
-      // The last caller to leave a mark still in flight stops it.
-      if (--sh.waiters === 0 && !sh.settled) {
-        sh.controller.abort(signal?.reason);
+      // The last caller to abort a mark still in flight stops it.
+      if (--sh.waiters === 0 && !sh.settled && signal?.aborted) {
+        sh.controller.abort(signal.reason);
         if (this.inflight.get(scope) === sh) this.inflight.delete(scope);
       }
     }
   }
 
-  private async markOnce(scope: string, signal: AbortSignal): Promise<void> {
+  private async markOnce(scope: string, deadline: number, signal: AbortSignal): Promise<void> {
+    this.waiting.delete(scope);
     const c = new LifecycleClient({
       api: (region) => this.api(region),
       controlRegion: CONTROL_REGION,
       owner: OWNER,
       now: this.now,
-      sleep: (ms, sig) => this.sleep(scope, ms, sig),
+      // What is left of the mark's budget; a scope with none left still gets
+      // its one attempt.
+      waitTimeoutMs: Math.max(1, deadline - this.now()),
+      sleep: (ms, sig, why) => this.sleep(scope, deadline, ms, sig, why),
     });
     try {
       await c.markActive(TOOL, scope, signal);
       this.marked.set(scope, this.now());
     } catch (err) {
-      if (signal.aborted) return; // the callers left; that is not the lease failing
-      this.fail(tableRegion(scope), err);
+      // An abort is the callers leaving, not the lease failing.
+      if (!signal.aborted) this.fail(scope, err, this.waiting.get(scope) ?? 0);
+    } finally {
+      this.waiting.delete(scope);
     }
   }
 
@@ -313,7 +386,8 @@ export class LifecycleMarker {
     const out = todo.filter((s) => s !== SCOPE_GLOBAL);
     if (out.length !== todo.length && !this.loggedGlobal) {
       this.loggedGlobal = true;
-      this.logger?.debug?.(
+      this.log(
+        "debug",
         `lifecyclemark: not marking the global scope: its table is in ${CONTROL_REGION}, outside these credentials' ` +
           `partition (region ${JSON.stringify(cfgRegion)}, scopes ${JSON.stringify(scopes)})`,
       );
@@ -322,60 +396,133 @@ export class LifecycleMarker {
   }
 
   /**
-   * MarkActive's sleep. It waits while the table is created (seconds, on a
-   * region's first mark) or a teardown holds the lease (up to 10 minutes): the
-   * wait is logged at debug at once, and as a warning once it passes 30 s.
+   * MarkActive's sleep, while the table is created or deleted (seconds) or a
+   * teardown holds the lease (minutes). The wait is logged at debug when it
+   * starts, and as a warning once this scope's mark has waited 30 s, worded by
+   * what it waits for. No sleep runs past the mark's deadline: the attempt
+   * after it gives up, naming its blocker.
    */
-  private async sleep(what: string, ms: number, signal?: AbortSignal): Promise<void> {
-    const before = this.waiting.get(what) ?? 0;
-    this.waiting.set(what, before + ms);
-    if (before === 0) {
-      this.logger?.debug?.(
-        `lifecyclemark: waiting on the ${TABLE_NAME} table for ${what} (being created, or a teardown holds the lease)`,
+  private async sleep(scope: string, deadline: number, ms: number, signal?: AbortSignal, why?: string): Promise<void> {
+    const d = Math.min(ms, Math.max(0, deadline - this.now()));
+    const before = this.waiting.get(scope) ?? 0;
+    this.waiting.set(scope, before + d);
+    if (before === 0) this.log("debug", `lifecyclemark: waiting for ${waitingFor(why, scope)}`);
+    if (before < WAIT_NOTICE_MS && before + d >= WAIT_NOTICE_MS) {
+      this.log(
+        "warn",
+        `waiting for ${waitingFor(why, scope)} before launching (up to ${DEFAULT_WAIT_TIMEOUT_MS / 60_000} minutes in all)...`,
       );
     }
-    if (before < WAIT_NOTICE_MS && before + ms >= WAIT_NOTICE_MS) {
-      this.logger?.warn(
-        `waiting for spawn's teardown lease in ${what} (a teardown holds it; up to ${DEFAULT_WAIT_TIMEOUT_MS / 60_000} minutes)...`,
-      );
-    }
-    if (this.sleepFn) return this.sleepFn(ms, signal);
-    return abortableSleep(ms, signal);
+    return (this.sleepFn ?? abortableSleep)(d, signal);
   }
 
   /**
-   * Records a failed mark of region's table: no more marks of that table after
-   * a refusal (other tables are still marked), and one log line per marker.
+   * Records a failed mark of scope: no more marks of its table after a
+   * refusal (other tables are still marked), and one line per kind of failure
+   * and table region. The launch goes on whatever the kind, as Go's does
+   * (pkg/lifecyclemark: fail, then continue).
    */
-  private fail(region: string, err: unknown): void {
+  private fail(scope: string, err: unknown, sleptMs: number): void {
     if (err instanceof NoLeaseClientError) {
       this.refusedAll = true;
       return;
     }
-    if (isRefusal(err)) this.refused.add(region);
-    if (this.logged) return;
-    this.logged = true;
-    this.logger?.warn(
-      `lifecyclemark: could not mark spawn active in the shared-account lifecycle lease (DynamoDB table ${TABLE_NAME}): ` +
-        `${err instanceof Error ? err.message : String(err)}. The launch goes on; the idle teardown treats this ` +
-        "account's lease as unavailable and never tears it down for idleness. It needs " +
-        `${REQUIRED_ACTIONS.join(", ")} on ${TABLE_ARN_PATTERN}, which the policy ${USER_POLICY} grants ` +
-        "(Go spawn's `spawn setup-account` creates it; an administrator attaches it to this identity's group or role).",
-    );
+    const region = tableRegion(scope);
+    const refusal = isRefusal(err);
+    if (refusal) this.refused.add(region);
+    const kind: FailureKind = refusal
+      ? "refusal"
+      : err instanceof WaitError
+        ? err.blocker === "lease"
+          ? "teardown"
+          : err.blocker === "sentinel"
+            ? "closing"
+            : "wait"
+        : "other";
+    const key = `${kind} ${region}`;
+    if (this.logged.has(key)) return;
+    this.logged.add(key);
+    this.log("warn", failureLine(kind, scope, err, sleptMs));
+  }
+
+  /** A line to the logger; a logger that throws loses the line, never the mark. */
+  private log(level: "debug" | "warn", message: string): void {
+    try {
+      if (level === "warn") this.logger?.warn(message);
+      else this.logger?.debug?.(message);
+    } catch {
+      // The lease never fails a launch, its logger included.
+    }
   }
 }
 
-/** Resolves when p settles, or as soon as signal aborts. */
-function untilAborted(p: Promise<void>, signal?: AbortSignal): Promise<void> {
-  if (!signal) return p;
-  if (signal.aborted) return Promise.resolve();
+/** The one line for a failed mark of scope, by kind; sleptMs is how long this mark waited. */
+function failureLine(kind: FailureKind, scope: string, err: unknown, sleptMs: number): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  const table = `DynamoDB table ${TABLE_NAME} in ${tableRegion(scope)}`;
+  switch (kind) {
+    case "refusal":
+      return (
+        `lifecyclemark: could not mark spawn active in ${where(scope)} in the shared-account lifecycle lease (${table}): ` +
+        `${msg}. This identity may not use the lease, so its launches are not recorded there: the launch goes on, not ` +
+        "fenced from a teardown, and unless another identity marks the scope the idle teardown treats it as lease " +
+        `unavailable and never tears it down for idleness. It needs ${REQUIRED_ACTIONS.join(", ")} on ` +
+        `${TABLE_ARN_PATTERN}, which the policy ${USER_POLICY} grants (Go spawn's \`spawn setup-account\` creates it; ` +
+        "an administrator attaches it to this identity's group or role)."
+      );
+    case "teardown": {
+      const w = err as WaitError;
+      const holder = w.owner ? ` (${w.owner}, heartbeat ${w.heartbeat ?? "unknown"})` : "";
+      return (
+        `lifecyclemark: a teardown is running in ${where(scope)} right now: it holds spawn's lifecycle lease${holder}` +
+        `${waited(sleptMs)}. The launch goes on without the lease, so nothing fences it from that teardown: until the ` +
+        `teardown's activity re-check sees this instance, it may delete ${atRisk(scope)}. (${table})`
+      );
+    }
+    case "closing":
+      return (
+        `lifecyclemark: a teardown is deleting the lifecycle table for ${where(scope)} right now${waited(sleptMs)}. ` +
+        `The launch goes on unmarked and not fenced from that teardown, which may delete ${atRisk(scope)}. (${table})`
+      );
+    case "wait":
+      return (
+        `lifecyclemark: gave up marking spawn active in ${where(scope)}: ${msg}. The launch goes on unmarked and not ` +
+        `fenced from a teardown; the next launch tries again. (${table})`
+      );
+    case "other":
+      return (
+        `lifecyclemark: could not mark spawn active in ${where(scope)}: ${msg}. The launch goes on unmarked and not ` +
+        `fenced from a teardown; the next launch tries again. (${table})`
+      );
+  }
+}
+
+/** How long the mark waited on its blocker, as a clause. */
+function waited(sleptMs: number): string {
+  return sleptMs >= 1000
+    ? `, through all of the ${Math.round(sleptMs / 1000)}s this launch waited`
+    : ", and this launch's wait was already spent on another scope";
+}
+
+/**
+ * Resolves when p settles, as soon as signal aborts, or after timeoutMs (when
+ * given), whichever is first.
+ */
+function settledOr(p: Promise<void>, signal?: AbortSignal, timeoutMs?: number): Promise<void> {
+  if (!signal && timeoutMs === undefined) return p.then(
+    () => undefined,
+    () => undefined,
+  );
+  if (signal?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
-    const onAbort = () => resolve();
-    signal.addEventListener("abort", onAbort, { once: true });
+    let t: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", done);
+      if (t !== undefined) clearTimeout(t);
       resolve();
     };
+    signal?.addEventListener("abort", done, { once: true });
+    if (timeoutMs !== undefined) t = setTimeout(done, timeoutMs);
     p.then(done, done);
   });
 }

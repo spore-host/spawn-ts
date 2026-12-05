@@ -85,8 +85,12 @@ export interface LifecycleOptions {
   owner?: string;
   /** The clock, in Unix milliseconds. Default Date.now. */
   now?: () => number;
-  /** Waits ms, or until signal aborts (rejecting with its reason). */
-  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /**
+   * Waits ms, or until signal aborts (rejecting with its reason). `why` is what
+   * the wait is for: a blocker ("lease", "sentinel", "conflict", "table"), or
+   * "table CREATING" / "table DELETING" while the table changes.
+   */
+  sleep?: (ms: number, signal?: AbortSignal, why?: string) => Promise<void>;
   pollIntervalMs?: number;
   waitTimeoutMs?: number;
   staleAfterMs?: number;
@@ -306,7 +310,7 @@ export class LifecycleClient {
         const lease = b.what === "lease" ? leaseOf(b.item) : undefined;
         throw new WaitError(tool, scope, waited, b.what, lease?.owner || undefined, lease?.heartbeat);
       }
-      await this.o.sleep(this.o.pollIntervalMs, signal);
+      await this.o.sleep(this.o.pollIntervalMs, signal, b.what);
     }
   }
 
@@ -437,7 +441,7 @@ export class LifecycleClient {
       }
       const waited = Math.max(this.now() - start, polls * this.o.tablePollIntervalMs);
       if (waited >= this.o.waitTimeoutMs) throw new WaitError(tool, scope, waited, `table ${status}`);
-      await this.o.sleep(this.o.tablePollIntervalMs, signal);
+      await this.o.sleep(this.o.tablePollIntervalMs, signal, `table ${status}`);
     }
   }
 
