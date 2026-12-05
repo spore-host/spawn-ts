@@ -1,0 +1,1609 @@
+{
+  "constants": {
+    "defaultMarkBoundMs": 3600000,
+    "defaultPollIntervalMs": 10000,
+    "defaultStaleAfterMs": 1200000,
+    "defaultTablePollMs": 2000,
+    "defaultWaitTimeoutMs": 600000,
+    "itemKey": "tool#spawn#us-west-2",
+    "scopeGlobal": "global",
+    "sentinelKey": "table#closing",
+    "stateActive": "ACTIVE",
+    "tableName": "spore-host-lifecycle",
+    "tableTags": {
+      "spore-host:component": "lifecycle",
+      "spore-host:created": "2026-12-05T17:00:00Z",
+      "spore-host:managed-by": "spore-host",
+      "spore-host:owner": "spawn-ts",
+      "spore-host:schema": "1",
+      "spore-host:scope": "us-west-2"
+    }
+  },
+  "owner": "spawn-ts",
+  "scenarios": [
+    {
+      "name": "first-mark-creates-the-table",
+      "doc": "No table: the transaction is refused with ResourceNotFound, the table is created (tagged) and waited for while CREATING, then the mark commits.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"CreateTable","region":"us-west-2","input":{"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"BillingMode":"PAY_PER_REQUEST","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"TableName":"spore-host-lifecycle","Tags":[{"Key":"spore-host:component","Value":"lifecycle"},{"Key":"spore-host:created","Value":"2026-12-05T17:00:00Z"},{"Key":"spore-host:managed-by","Value":"spore-host"},{"Key":"spore-host:owner","Value":"spawn-ts"},{"Key":"spore-host:schema","Value":"1"},{"Key":"spore-host:scope","Value":"us-west-2"}]},"output":{"TableDescription":{"TableName":"spore-host-lifecycle","TableStatus":"CREATING"}}},
+        {"op":"Sleep","ms":2000},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"CREATING"}}},
+        {"op":"Sleep","ms":2000},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:04.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:04.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:04.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:04.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:04.123Z"
+        }
+      ]
+    },
+    {
+      "name": "global-scope-in-the-control-region",
+      "doc": "The global scope's item lives in the control region's table, keyed tool#spawn#global.",
+      "scope": "global",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-east-1","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"global"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#global"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-east-1","input":{"TableName":"spore-host-lifecycle"},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"CreateTable","region":"us-east-1","input":{"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"BillingMode":"PAY_PER_REQUEST","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"TableName":"spore-host-lifecycle","Tags":[{"Key":"spore-host:component","Value":"lifecycle"},{"Key":"spore-host:created","Value":"2026-12-05T17:00:00Z"},{"Key":"spore-host:managed-by","Value":"spore-host"},{"Key":"spore-host:owner","Value":"spawn-ts"},{"Key":"spore-host:schema","Value":"1"},{"Key":"spore-host:scope","Value":"us-east-1"}]},"output":{"TableDescription":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-east-1","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"global"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#global"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#global"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "scope": {
+          "S": "global"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "mark-after-an-idle-observe",
+      "doc": "A Go spawn mark a backstop has since observed idle: the mark sets ACTIVE, epoch 2, and removes idleSince.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-04T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "idleSince": {
+            "S": "2026-12-04T16:00:00.123Z"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-04T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-04T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "IDLE"
+          },
+          "state": {
+            "S": "IDLE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "live-lease-waits-then-gives-up",
+      "doc": "A Go backstop claimed the item a minute ago: every attempt is cancelled by the lease (ALL_OLD returns it), polled every PollInterval, until WaitTimeout (shortened to 1m here; the default is in the constants).",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 60000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "idleSince": {
+            "S": "2026-12-04T15:00:00.123Z"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "lease": {
+            "M": {
+              "client": {
+                "S": "2a2b2c2d2e2f30313233343536373839"
+              },
+              "heartbeat": {
+                "S": "2026-12-05T16:59:00.123Z"
+              },
+              "owner": {
+                "S": "spawn-ttl-reaper/us-east-1"
+              },
+              "step": {
+                "S": ""
+              },
+              "token": {
+                "S": "1a1b1c1d1e1f20212223242526272829"
+              }
+            }
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "TEARDOWN"
+          },
+          "state": {
+            "S": "TEARDOWN"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:20.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:20.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:30.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:30.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:40.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:40.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:50.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:50.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:01:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:41:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"activeAt":{"S":"2026-12-04T14:00:00.123Z"},"epoch":{"N":"1"},"idleSince":{"S":"2026-12-04T15:00:00.123Z"},"lastActivityAt":{"S":"2026-12-04T14:00:00.123Z"},"lease":{"M":{"client":{"S":"2a2b2c2d2e2f30313233343536373839"},"heartbeat":{"S":"2026-12-05T16:59:00.123Z"},"owner":{"S":"spawn-ttl-reaper/us-east-1"},"step":{"S":""},"token":{"S":"1a1b1c1d1e1f20212223242526272829"}}},"pk":{"S":"tool#spawn#us-west-2"},"pulseAt":{"S":"2026-12-04T14:00:00.123Z"},"scope":{"S":"us-west-2"},"stampEpoch":{"N":"1"},"stampState":{"S":"TEARDOWN"},"state":{"S":"TEARDOWN"},"tool":{"S":"spawn"}},"Message":"The conditional request failed"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}}
+      ],
+      "result": {
+        "ok": false,
+        "kind": "wait",
+        "blocker": "lease",
+        "waitedMs": 60000,
+        "owner": "spawn-ttl-reaper/us-east-1",
+        "heartbeat": "2026-12-05T16:59:00.123Z",
+        "message": "lifecycle: spawn/us-west-2: gave up after 1m0s waiting on lease held by spawn-ttl-reaper/us-east-1 (heartbeat 2026-12-05T16:59:00.123Z)"
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-04T14:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "idleSince": {
+          "S": "2026-12-04T15:00:00.123Z"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-04T14:00:00.123Z"
+        },
+        "lease": {
+          "M": {
+            "client": {
+              "S": "2a2b2c2d2e2f30313233343536373839"
+            },
+            "heartbeat": {
+              "S": "2026-12-05T16:59:00.123Z"
+            },
+            "owner": {
+              "S": "spawn-ttl-reaper/us-east-1"
+            },
+            "step": {
+              "S": ""
+            },
+            "token": {
+              "S": "1a1b1c1d1e1f20212223242526272829"
+            }
+          }
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-04T14:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "TEARDOWN"
+        },
+        "state": {
+          "S": "TEARDOWN"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:01:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:01:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T17:19:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "stale-lease-taken-over",
+      "doc": "A lease whose heartbeat is older than StaleAfter is no live lease: the mark commits at once and removes it.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "idleSince": {
+            "S": "2026-12-04T15:00:00.123Z"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "lease": {
+            "M": {
+              "client": {
+                "S": "2a2b2c2d2e2f30313233343536373839"
+              },
+              "heartbeat": {
+                "S": "2026-12-05T16:30:00.123Z"
+              },
+              "owner": {
+                "S": "spawn-ttl-reaper/us-east-1"
+              },
+              "step": {
+                "S": ""
+              },
+              "token": {
+                "S": "1a1b1c1d1e1f20212223242526272829"
+              }
+            }
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-04T14:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "TEARDOWN"
+          },
+          "state": {
+            "S": "TEARDOWN"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "stale-sentinel-removed",
+      "doc": "A closing sentinel older than StaleAfter (its closer died): removed on condition it is still stale, then the mark is tried again at once.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "table#closing": {
+          "owner": {
+            "S": "spawn-ttl-reaper/us-east-1"
+          },
+          "pk": {
+            "S": "table#closing"
+          },
+          "since": {
+            "S": "2026-12-05T16:30:00.123Z"
+          },
+          "token": {
+            "S": "0123456789abcdef0123456789abcdef"
+          }
+        },
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:30:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:00.123Z"},":stale":{"S":"2026-12-05T16:40:00.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"output":{}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "sentinel-without-since-removed",
+      "doc": "A sentinel with no since is stale: no live closer wrote it.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "table#closing": {
+          "owner": {
+            "S": "spawn-ttl-reaper/us-east-1"
+          },
+          "pk": {
+            "S": "table#closing"
+          },
+          "token": {
+            "S": "0123456789abcdef0123456789abcdef"
+          }
+        },
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:00.123Z"},":stale":{"S":"2026-12-05T16:40:00.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"output":{}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "live-sentinel-waits",
+      "doc": "A live closer's sentinel (a minute old): waited for, never removed, until WaitTimeout (shortened to 30s here).",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 30000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "table#closing": {
+          "owner": {
+            "S": "spawn-ttl-reaper/us-east-1"
+          },
+          "pk": {
+            "S": "table#closing"
+          },
+          "since": {
+            "S": "2026-12-05T16:59:00.123Z"
+          },
+          "token": {
+            "S": "0123456789abcdef0123456789abcdef"
+          }
+        },
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:59:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:59:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:20.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:20.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:59:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:30.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:30.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:59:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}}
+      ],
+      "result": {
+        "ok": false,
+        "kind": "wait",
+        "blocker": "sentinel",
+        "waitedMs": 30000,
+        "message": "lifecycle: spawn/us-west-2: gave up after 30s waiting on sentinel"
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:30.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        },
+        {
+          "at": "2026-12-05T18:00:30.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "stale-sentinel-replaced-by-a-live-one",
+      "doc": "A live closer replaces the stale sentinel just before it is removed: the conditional delete fails with the live one (ALL_OLD), which is then waited for.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 20000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "table#closing": {
+          "owner": {
+            "S": "spawn-ttl-reaper/us-east-1"
+          },
+          "pk": {
+            "S": "table#closing"
+          },
+          "since": {
+            "S": "2026-12-05T16:30:00.123Z"
+          },
+          "token": {
+            "S": "0123456789abcdef0123456789abcdef"
+          }
+        },
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:30:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:00.123Z"},":stale":{"S":"2026-12-05T16:40:00.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"error":{"Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T17:00:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"message":"The conditional request failed","name":"ConditionalCheckFailedException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T17:00:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:20.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:20.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T17:00:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}}
+      ],
+      "result": {
+        "ok": false,
+        "kind": "wait",
+        "blocker": "sentinel",
+        "waitedMs": 20000,
+        "message": "lifecycle: spawn/us-west-2: gave up after 20s waiting on sentinel"
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:20.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        },
+        {
+          "at": "2026-12-05T18:00:20.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "stale-sentinel-keeps-coming-back",
+      "doc": "A stale sentinel removed, then back: the retry after a removal goes at once only once in a row; the next waits a PollInterval.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "table#closing": {
+          "owner": {
+            "S": "spawn-ttl-reaper/us-east-1"
+          },
+          "pk": {
+            "S": "table#closing"
+          },
+          "since": {
+            "S": "2026-12-05T16:30:00.123Z"
+          },
+          "token": {
+            "S": "0123456789abcdef0123456789abcdef"
+          }
+        },
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:30:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:00.123Z"},":stale":{"S":"2026-12-05T16:40:00.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"output":{}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:30:00.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:00.123Z"},":stale":{"S":"2026-12-05T16:40:00.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"output":{}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"ConditionalCheckFailed","Item":{"owner":{"S":"spawn-ttl-reaper/us-east-1"},"pk":{"S":"table#closing"},"since":{"S":"2026-12-05T16:30:10.123Z"},"token":{"S":"0123456789abcdef0123456789abcdef"}},"Message":"The conditional request failed"},{"Code":"None"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons","name":"TransactionCanceledException"}},
+        {"op":"DeleteItem","region":"us-west-2","input":{"ConditionExpression":"attribute_exists(#pk) AND NOT (#since >= :stale AND #since <= :future)","ExpressionAttributeNames":{"#pk":"pk","#since":"since"},"ExpressionAttributeValues":{":future":{"S":"2026-12-05T17:20:10.123Z"},":stale":{"S":"2026-12-05T16:40:10.123Z"}},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"},"output":{}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:10.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:10.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:10.123Z"
+        }
+      ]
+    },
+    {
+      "name": "deleting-table-waited-out-then-created",
+      "doc": "A table being deleted is waited out (DescribeTable every TablePollInterval), then created again.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"DELETING"}}},
+        {"op":"Sleep","ms":2000},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"CreateTable","region":"us-west-2","input":{"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"BillingMode":"PAY_PER_REQUEST","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"TableName":"spore-host-lifecycle","Tags":[{"Key":"spore-host:component","Value":"lifecycle"},{"Key":"spore-host:created","Value":"2026-12-05T17:00:02Z"},{"Key":"spore-host:managed-by","Value":"spore-host"},{"Key":"spore-host:owner","Value":"spawn-ts"},{"Key":"spore-host:schema","Value":"1"},{"Key":"spore-host:scope","Value":"us-west-2"}]},"output":{"TableDescription":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:02.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:02.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:02.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:02.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:02.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:02.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:02.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:02.123Z"
+        }
+      ]
+    },
+    {
+      "name": "create-table-race-lost",
+      "doc": "Another creator makes the table between our DescribeTable and CreateTable: ResourceInUse is fine, and the table is waited for.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"error":{"message":"Requested resource not found: Table: spore-host-lifecycle not found","name":"ResourceNotFoundException"}},
+        {"op":"CreateTable","region":"us-west-2","input":{"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"BillingMode":"PAY_PER_REQUEST","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"TableName":"spore-host-lifecycle","Tags":[{"Key":"spore-host:component","Value":"lifecycle"},{"Key":"spore-host:created","Value":"2026-12-05T17:00:00Z"},{"Key":"spore-host:managed-by","Value":"spore-host"},{"Key":"spore-host:owner","Value":"spawn-ts"},{"Key":"spore-host:schema","Value":"1"},{"Key":"spore-host:scope","Value":"us-west-2"}]},"error":{"message":"Table already exists: spore-host-lifecycle","name":"ResourceInUseException"}},
+        {"op":"Sleep","ms":2000},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"CREATING"}}},
+        {"op":"Sleep","ms":2000},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:04.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:04.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:04.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:04.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:04.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:04.123Z"
+        }
+      ]
+    },
+    {
+      "name": "transaction-conflict-retried",
+      "doc": "A transaction cancelled by a conflict, not a condition, is tried again after PollInterval.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"CancellationReasons":[{"Code":"None"},{"Code":"TransactionConflict","Message":"Transaction is ongoing for the item"}],"message":"Transaction cancelled, please refer cancellation reasons for specific reasons [None, TransactionConflict]","name":"TransactionCanceledException"}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"output":{}}
+      ],
+      "result": {
+        "ok": true
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "epoch": {
+          "N": "2"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T17:00:10.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "2"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:10.123Z",
+          "inUse": true
+        },
+        {
+          "at": "2026-12-05T18:00:10.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T18:00:10.123Z"
+        }
+      ]
+    },
+    {
+      "name": "table-keeps-vanishing",
+      "doc": "DescribeTable says ACTIVE but every write says ResourceNotFound: three tries per poll, then waited for as the blocker \"table\".",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 10000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"Sleep","ms":10000},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}},
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:10.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:10.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"Requested resource not found","name":"ResourceNotFoundException"}},
+        {"op":"DescribeTable","region":"us-west-2","input":{"TableName":"spore-host-lifecycle"},"output":{"Table":{"TableName":"spore-host-lifecycle","TableStatus":"ACTIVE"}}}
+      ],
+      "result": {
+        "ok": false,
+        "kind": "wait",
+        "blocker": "table",
+        "waitedMs": 10000,
+        "message": "lifecycle: spawn/us-west-2: gave up after 10s waiting on table"
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:10.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        },
+        {
+          "at": "2026-12-05T18:00:10.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        }
+      ]
+    },
+    {
+      "name": "access-denied",
+      "doc": "A refusal is returned at once, never retried.",
+      "scope": "us-west-2",
+      "options": {
+        "owner": "spawn-ts",
+        "controlRegion": "us-east-1",
+        "pollIntervalMs": 10000,
+        "waitTimeoutMs": 600000,
+        "staleAfterMs": 1200000,
+        "tablePollIntervalMs": 2000
+      },
+      "startMs": 1796490000123.4568,
+      "seed": {
+        "tool#spawn#us-west-2": {
+          "activeAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "epoch": {
+            "N": "1"
+          },
+          "lastActivityAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "pk": {
+            "S": "tool#spawn#us-west-2"
+          },
+          "pulseAt": {
+            "S": "2026-12-05T15:00:00.123Z"
+          },
+          "scope": {
+            "S": "us-west-2"
+          },
+          "stampEpoch": {
+            "N": "1"
+          },
+          "stampState": {
+            "S": "ACTIVE"
+          },
+          "state": {
+            "S": "ACTIVE"
+          },
+          "tool": {
+            "S": "spawn"
+          }
+        }
+      },
+      "calls": [
+        {"op":"TransactWriteItems","region":"us-west-2","input":{"TransactItems":[{"ConditionCheck":{"ConditionExpression":"attribute_not_exists(#pk)","ExpressionAttributeNames":{"#pk":"pk"},"Key":{"pk":{"S":"table#closing"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle"}},{"Update":{"ConditionExpression":"(attribute_not_exists(#lease) OR NOT (#lease.#heartbeat >= :stale))","ExpressionAttributeNames":{"#activeAt":"activeAt","#epoch":"epoch","#heartbeat":"heartbeat","#idleSince":"idleSince","#incomplete":"incomplete","#lastActivityAt":"lastActivityAt","#lease":"lease","#pulseAt":"pulseAt","#scope":"scope","#stampEpoch":"stampEpoch","#stampState":"stampState","#state":"state","#tool":"tool"},"ExpressionAttributeValues":{":active":{"S":"ACTIVE"},":now":{"S":"2026-12-05T17:00:00.123Z"},":one":{"N":"1"},":scope":{"S":"us-west-2"},":sone":{"N":"1"},":stale":{"S":"2026-12-05T16:40:00.123Z"},":stampState":{"S":"ACTIVE"},":szero":{"N":"0"},":tool":{"S":"spawn"},":zero":{"N":"0"}},"Key":{"pk":{"S":"tool#spawn#us-west-2"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD","TableName":"spore-host-lifecycle","UpdateExpression":"SET #state = :active, #epoch = if_not_exists(#epoch, :zero) + :one, #tool = :tool, #scope = :scope, #activeAt = :now, #lastActivityAt = :now, #stampState = :stampState, #stampEpoch = if_not_exists(#epoch, :szero) + :sone, #pulseAt = :now REMOVE #idleSince, #lease, #incomplete"}}]},"error":{"message":"User: arn:aws:sts::123456789012:assumed-role/r/alice is not authorized to perform: dynamodb:ConditionCheckItem on resource: arn:aws:dynamodb:us-west-2:123456789012:table/spore-host-lifecycle","name":"AccessDeniedException"}}
+      ],
+      "result": {
+        "ok": false,
+        "kind": "error",
+        "message": "lifecycle: mark tool#spawn#us-west-2 active: api error AccessDeniedException: User: arn:aws:sts::123456789012:assumed-role/r/alice is not authorized to perform: dynamodb:ConditionCheckItem on resource: arn:aws:dynamodb:us-west-2:123456789012:table/spore-host-lifecycle"
+      },
+      "item": {
+        "activeAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "epoch": {
+          "N": "1"
+        },
+        "lastActivityAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "pk": {
+          "S": "tool#spawn#us-west-2"
+        },
+        "pulseAt": {
+          "S": "2026-12-05T15:00:00.123Z"
+        },
+        "scope": {
+          "S": "us-west-2"
+        },
+        "stampEpoch": {
+          "N": "1"
+        },
+        "stampState": {
+          "S": "ACTIVE"
+        },
+        "state": {
+          "S": "ACTIVE"
+        },
+        "tool": {
+          "S": "spawn"
+        }
+      },
+      "judged": [
+        {
+          "at": "2026-12-05T17:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        },
+        {
+          "at": "2026-12-05T18:00:00.123Z",
+          "inUse": false,
+          "idleSince": "2026-12-05T16:00:00.123Z"
+        }
+      ]
+    }
+  ],
+  "tool": "spawn"
+}

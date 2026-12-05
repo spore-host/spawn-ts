@@ -40,6 +40,7 @@ export type SpawnErrorCode =
   | "OneTimeSpot"
   | "NotHibernatable"
   | "NetworkError"
+  | "Aborted"
   | "Unknown";
 
 export class SpawnError extends Error {
@@ -143,8 +144,15 @@ export function toSpawnError(err: unknown, operation: SpawnOperation, instanceId
   // fetch() rejects with a TypeError when the network fails, in every browser.
   if (err instanceof TypeError && /fetch|network|load failed/i.test(message)) local = "NetworkError";
   else if (err instanceof Error && err.name === "AmbiguousNameError") local = "AmbiguousName";
+  // An AbortSignal the caller aborted (or timed out) ended it.
+  else if (isAbort(err)) local = "Aborted";
   else local = LOCAL_CODES.find(([re]) => re.test(message))?.[1] ?? "Unknown";
   return new SpawnError({ operation, instanceId, message, code: local, aws: false, cause: err });
+}
+
+function isAbort(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return typeof err === "object" && err !== null && (name === "AbortError" || name === "TimeoutError");
 }
 
 /**
@@ -210,6 +218,8 @@ export function describeSpawnError(e: SpawnError): string {
       return "AWS is busy. Try again in a few seconds.";
     case "NetworkError":
       return `Couldn't reach AWS to ${verb}. Check your connection.`;
+    case "Aborted":
+      return `Cancelled before AWS was asked to ${verb}.`;
     default:
       return `Couldn't ${verb}: ${e.message.replace(/\.$/, "")}.`;
   }

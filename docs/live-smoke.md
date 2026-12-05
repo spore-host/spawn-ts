@@ -35,7 +35,10 @@ enable:
    role trusts this repo's `live-smoke` environment
    (`token.actions.githubusercontent.com:sub = repo:spore-host/spawn-ts:environment:live-smoke`),
    granting `ec2:RunInstances`/`Describe*`/`TerminateInstances`/`CreateTags` +
-   `iam:PassRole` for the spored instance profile. (The spore-host org already
+   `iam:PassRole` for the spored instance profile, and the lifecycle lease's
+   DynamoDB actions on `arn:aws:dynamodb:*:<account>:table/spore-host-lifecycle`
+   ([api.md](api.md#the-lifecycle-lease-143); without them the launch still
+   runs, and logs that it could not mark). (The spore-host org already
    runs this pattern; a shared `GitHubActions-*` role can add spawn-ts to its
    `sub` allowlist.)
 2. Create a `live-smoke` **environment** in the repo (optionally with required
@@ -56,7 +59,9 @@ bring-your-own-account model) — set one more variable:
 - `LIVE_SMOKE_LAUNCH_ROLE_ARN` — a role in the *compute* account that trusts the
   OIDC-anchor role as its principal and holds the `ec2:RunInstances`/`Terminate`/
   `CreateTags` + `iam:PassRole` (for that account's `spored-instance-profile`)
-  perms. When set, the workflow **role-chains** into it after OIDC, so the launch
+  perms, plus the lifecycle lease's DynamoDB actions on that account's
+  `spore-host-lifecycle` table. A launch in the infra account (`966362334030`,
+  when this is unset) never marks the lease. When set, the workflow **role-chains** into it after OIDC, so the launch
   lands in the compute account; the anchor account only needs `sts:AssumeRole` on
   this role. Leave it unset for a single-account launch.
 

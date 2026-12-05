@@ -58,6 +58,16 @@ tool; the GUI and terminal are two consumers of that library.
   inputs (`scripts/gen-go-fixtures.sh`) and requires byte equality. Moving the
   pin is a contract change (which settings that spored reads from tags): see
   #108, #110 and the comment on `SPAWN_BOOTSTRAP_VERSION`.
+- `lifecycle.ts` — the creator half of spore.host's shared-account lifecycle
+  lease (the DynamoDB table `spore-host-lifecycle`), ported from libs
+  `lifecycle.MarkActive`. Not the TTL engine in `core/lifecycle.ts`. Its
+  requests are a wire contract with Go: `lifecycle.contract.test.ts` replays
+  what libs sends (`scripts/gen-lifecycle-fixtures.sh`).
+- `lifecyclemark.ts` — spawn-ts's caller of it, ported from Go spawn's
+  `pkg/lifecyclemark`: which scopes a launch marks, the infra-account and
+  partition skips, refusals tracked per table, fail-silent logging. It imports
+  `@aws-sdk/client-dynamodb` lazily, on the first real launch. See
+  [api.md](api.md#the-lifecycle-lease-143).
 
 ### `src/cli`
 

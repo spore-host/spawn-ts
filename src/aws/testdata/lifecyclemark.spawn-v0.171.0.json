@@ -1,0 +1,348 @@
+{
+  "arnPartition": [
+    {
+      "arn": "arn:aws:sts::123456789012:assumed-role/r/alice",
+      "partition": "aws"
+    },
+    {
+      "arn": "arn:aws-us-gov:sts::123456789012:assumed-role/r/alice",
+      "partition": "aws-us-gov"
+    },
+    {
+      "arn": "arn:aws-cn:iam::123456789012:user/bob",
+      "partition": "aws-cn"
+    },
+    {
+      "arn": "arn:aws-iso:sts::123456789012:assumed-role/r/s",
+      "partition": "aws-iso"
+    },
+    {
+      "arn": "arn:aws:iam::123456789012:root",
+      "partition": "aws"
+    },
+    {
+      "arn": "arn:aws",
+      "partition": ""
+    },
+    {
+      "arn": "arn::sts::1:x",
+      "partition": ""
+    },
+    {
+      "arn": "not-an-arn",
+      "partition": ""
+    },
+    {
+      "arn": "",
+      "partition": ""
+    }
+  ],
+  "cacheForMs": 3600000,
+  "cliOwner": "spawn-cli",
+  "controlRegion": "us-east-1",
+  "globalReachFor": [
+    {
+      "cfgRegion": "us-east-1",
+      "scopes": [
+        "us-east-1",
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "us-gov-west-1",
+      "scopes": [
+        "us-gov-west-1",
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "us-gov-west-1",
+      "scopes": [
+        "us-east-1",
+        "global"
+      ],
+      "arnPartition": "aws",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "us-gov-east-1",
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "global",
+        "cn-north-1"
+      ],
+      "arnPartition": "",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "eu-west-1",
+        "global"
+      ],
+      "arnPartition": "aws-us-gov",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "global"
+      ],
+      "arnPartition": "aws-us-gov",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "global"
+      ],
+      "arnPartition": "aws",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "global"
+      ],
+      "arnPartition": "aws-cn",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "",
+        "global"
+      ],
+      "arnPartition": "aws-cn",
+      "reachable": false
+    }
+  ],
+  "globalReachable": [
+    {
+      "region": "us-east-1",
+      "reachable": true
+    },
+    {
+      "region": "us-west-2",
+      "reachable": true
+    },
+    {
+      "region": "eu-west-1",
+      "reachable": true
+    },
+    {
+      "region": "eu-central-2",
+      "reachable": true
+    },
+    {
+      "region": "ap-southeast-5",
+      "reachable": true
+    },
+    {
+      "region": "ap-northeast-3",
+      "reachable": true
+    },
+    {
+      "region": "sa-east-1",
+      "reachable": true
+    },
+    {
+      "region": "ca-west-1",
+      "reachable": true
+    },
+    {
+      "region": "me-central-1",
+      "reachable": true
+    },
+    {
+      "region": "af-south-1",
+      "reachable": true
+    },
+    {
+      "region": "il-central-1",
+      "reachable": true
+    },
+    {
+      "region": "mx-central-1",
+      "reachable": true
+    },
+    {
+      "region": "us-gov-west-1",
+      "reachable": false
+    },
+    {
+      "region": "us-gov-east-1",
+      "reachable": false
+    },
+    {
+      "region": "cn-north-1",
+      "reachable": false
+    },
+    {
+      "region": "cn-northwest-1",
+      "reachable": false
+    },
+    {
+      "region": "us-iso-east-1",
+      "reachable": false
+    },
+    {
+      "region": "us-isob-east-1",
+      "reachable": false
+    },
+    {
+      "region": "eusc-de-east-1",
+      "reachable": false
+    },
+    {
+      "region": "",
+      "reachable": true
+    },
+    {
+      "region": "local",
+      "reachable": false
+    },
+    {
+      "region": "us-east-1a",
+      "reachable": false
+    },
+    {
+      "region": "US-EAST-1",
+      "reachable": false
+    },
+    {
+      "region": "us-east-",
+      "reachable": false
+    }
+  ],
+  "infraAccountId": "966362334030",
+  "isRefusal": [
+    {
+      "code": "AccessDeniedException",
+      "message": "User: x is not authorized to perform: dynamodb:UpdateItem",
+      "refusal": true
+    },
+    {
+      "code": "AccessDenied",
+      "message": "denied",
+      "refusal": true
+    },
+    {
+      "code": "UnrecognizedClientException",
+      "message": "The security token included in the request is invalid.",
+      "refusal": true
+    },
+    {
+      "code": "InvalidClientTokenId",
+      "message": "bad token",
+      "refusal": true
+    },
+    {
+      "code": "ExpiredTokenException",
+      "message": "The security token included in the request is expired",
+      "refusal": true
+    },
+    {
+      "code": "ExpiredToken",
+      "message": "expired",
+      "refusal": true
+    },
+    {
+      "code": "ThrottlingException",
+      "message": "Rate exceeded",
+      "refusal": false
+    },
+    {
+      "code": "ProvisionedThroughputExceededException",
+      "message": "slow down",
+      "refusal": false
+    },
+    {
+      "code": "ValidationException",
+      "message": "not authorized (in a message only)",
+      "refusal": false
+    },
+    {
+      "code": "InternalServerError",
+      "message": "AccessDenied in the message only",
+      "refusal": false
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "message": "Requested resource not found",
+      "refusal": false
+    },
+    {
+      "message": "operation error DynamoDB: User is not authorized to perform this",
+      "refusal": true
+    },
+    {
+      "message": "AccessDenied: no",
+      "refusal": true
+    },
+    {
+      "message": "context deadline exceeded",
+      "refusal": false
+    },
+    {
+      "message": "lifecycle: spawn/us-west-2: gave up after 10m0s waiting on lease held by r (heartbeat x)",
+      "refusal": false
+    },
+    {
+      "message": "accessdenied in lower case",
+      "refusal": false
+    }
+  ],
+  "requiredActions": [
+    "dynamodb:ConditionCheckItem",
+    "dynamodb:UpdateItem",
+    "dynamodb:PutItem",
+    "dynamodb:DeleteItem",
+    "dynamodb:DescribeTable",
+    "dynamodb:CreateTable",
+    "dynamodb:TagResource"
+  ],
+  "scopeGlobal": "global",
+  "tableArnPattern": "arn:aws:dynamodb:*:*:table/spore-host-lifecycle",
+  "tableRegion": [
+    {
+      "scope": "us-west-2",
+      "region": "us-west-2"
+    },
+    {
+      "scope": "us-east-1",
+      "region": "us-east-1"
+    },
+    {
+      "scope": "global",
+      "region": "us-east-1"
+    },
+    {
+      "scope": "eu-west-1",
+      "region": "eu-west-1"
+    }
+  ],
+  "tool": "spawn",
+  "userPolicy": "spore-host/spawn-user-lifecycle",
+  "waitNoticeMs": 30000
+}

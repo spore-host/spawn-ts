@@ -16,7 +16,7 @@
 // Everything is provider-agnostic: swap MockProvider ↔ EC2Provider without
 // touching this file or its consumers.
 
-import type { Provider } from "./provider.js";
+import type { LaunchOptions, Provider } from "./provider.js";
 import type {
   LaunchSpec,
   LifecycleAction,
@@ -633,13 +633,18 @@ export class SpawnClient {
    * `LaunchRefused` for a launch refused before any AWS call, else the AWS code
    * (`InsufficientInstanceCapacity`, `UnauthorizedOperation`, …) when AWS gave
    * one. The message is unchanged from what it was before typing (#125).
+   *
+   * `opts.signal` abandons the launch before anything is created (code
+   * `Aborted`), including while it waits on the account's lifecycle lease
+   * (spawn-ts#143). Concurrent calls with one `clientToken` share the first
+   * call's request, and so its signal.
    */
-  launch(input: LaunchInput): Promise<ManagedInstance> {
+  launch(input: LaunchInput, opts: LaunchOptions = {}): Promise<ManagedInstance> {
     const token = input.clientToken;
-    if (!token) return this.launchOnce(input);
+    if (!token) return this.launchOnce(input, opts);
     const pending = this.launching.get(token);
     if (pending) return pending;
-    const p = this.launchOnce(input);
+    const p = this.launchOnce(input, opts);
     this.launching.set(token, p);
     const done = () => void this.launching.delete(token);
     p.then(done, done);
@@ -649,7 +654,7 @@ export class SpawnClient {
   // Typed at each throw rather than by wrapping the whole method: a wrapper
   // promise adds a microtask per launch, and fan-out pumps (sweeps, queues,
   // arrays) are sensitive to that ordering.
-  private async launchOnce(input: LaunchInput): Promise<ManagedInstance> {
+  private async launchOnce(input: LaunchInput, opts: LaunchOptions): Promise<ManagedInstance> {
     const refused = (message: string) =>
       new SpawnError({ operation: "launch", message, code: "LaunchRefused", aws: false });
     let spec: LaunchSpec;
@@ -686,7 +691,7 @@ export class SpawnClient {
 
     let inst: ManagedInstance;
     try {
-      inst = await this.provider.launch(spec, this.now());
+      inst = await this.provider.launch(spec, this.now(), opts);
     } catch (err) {
       throw toSpawnError(err, "launch");
     }

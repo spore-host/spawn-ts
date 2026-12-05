@@ -7,7 +7,7 @@
 // substrate#346 (CORS) lands, EC2Provider pointed at localhost:4566 gives a
 // higher-fidelity backend over the wire.
 
-import type { Provider } from "./provider.js";
+import type { LaunchOptions, Provider } from "./provider.js";
 import type { LaunchSpec, LifecycleAction, ManagedInstance } from "./types.js";
 import { resolveByName } from "./resolve.js";
 import { hibernationRequested } from "./bounds.js";
@@ -63,7 +63,8 @@ export class MockProvider implements Provider {
     };
   }
 
-  async launch(spec: LaunchSpec, launchTimeMs: number): Promise<ManagedInstance> {
+  async launch(spec: LaunchSpec, launchTimeMs: number, opts: LaunchOptions = {}): Promise<ManagedInstance> {
+    opts.signal?.throwIfAborted();
     const prior = spec.clientToken ? this.byToken.get(spec.clientToken) : undefined;
     if (prior) return structuredClone(this.instances.get(prior)!);
     const instanceId = newInstanceId();

@@ -48,7 +48,7 @@ sim clock is the activity signal.
 ## Operations
 
 ```ts
-await client.launch(input: LaunchInput): Promise<ManagedInstance>;
+await client.launch(input: LaunchInput, opts?: { signal?: AbortSignal }): Promise<ManagedInstance>;
 await client.refresh(): Promise<ManagedInstance[]>;
 client.list(): ManagedInstance[];              // last refreshed snapshot
 await client.get(nameOrId): Promise<ManagedInstance | null>;   // read-only
@@ -156,12 +156,89 @@ best-effort) and `ssm:GetParameter` on
 > detection. Only `ttl` is enforced from outside the box. See
 > [`evaluateBounds`](../src/core/bounds.ts). The mock backend never throws.
 
+> **`signal`** abandons a launch before anything is created: it rejects with a
+> `SpawnError` of code `Aborted`, which `isAmbiguousLaunchError` calls definite.
+> It is checked before the first AWS call and again just before `RunInstances`,
+> and it ends a wait on the [lifecycle lease](#the-lifecycle-lease-143). A
+> `RunInstances` already sent is not interrupted. Concurrent calls with one
+> `clientToken` share the first call's request, and so its signal.
+
 > **`extend`** adds the duration to the current deadline (so stop/start buys
 > nothing), but never returns a deadline earlier than `now + by` — extending an
 > already-expired instance would otherwise leave it still expired. It writes both
 > `spawn:ttl-deadline` and `spawn:ttl`, and asks spored to reload via
 > `ssm:SendCommand` (best-effort; a failure is reported, never thrown). See
 > [lifecycle.md](./lifecycle.md#the-extend-floor-the-one-exception).
+
+### The lifecycle lease (#143)
+
+Before its one create (`RunInstances`), and after every check that can refuse
+the launch, `EC2Provider.launch` marks spawn active in the account's
+shared-account lifecycle lease, as Go spawn does. The lease is the DynamoDB
+table `spore-host-lifecycle`: one per region, plus `us-east-1` for the global
+scope. It matters twice over. The TTL reaper's idle teardown only judges a scope
+some creator has marked, so an account where only spawn-ts launches is never
+torn down for idleness until spawn-ts marks. And a teardown that holds the lease
+blocks the mark, which keeps the launch from racing a teardown that is deleting
+spawn's shared resources.
+
+A launch marks two scopes: the launch region, and `global`, because the
+instance runs on an IAM instance profile, which the global teardown would
+otherwise be free to delete.
+
+| | |
+|---|---|
+| Protocol | `MarkActive` from `github.com/spore-host/libs/lifecycle` v0.57.0, ported in `src/aws/lifecycle.ts`: one `TransactWriteItems` of a `ConditionCheck` that the closing sentinel `table#closing` is absent and an `Update` of `tool#spawn#<scope>` (state `ACTIVE`, epoch+1, `activeAt`, `lastActivityAt`, `pulseAt`, the stamps; `idleSince`, a stale lease and `incomplete` removed) on condition that no live lease exists. A pulse, as Go spawn's launch writes, not a creator mark with an end. |
+| Contract | `src/aws/lifecycle.contract.test.ts` replays every request libs sends, and the answer it got, from `src/aws/testdata/lifecycle-markactive.libs-v0.57.0.json`. Regenerate with `scripts/gen-lifecycle-fixtures.sh` (see the [README](../README.md#regenerating-the-go-fixtures)). |
+| First mark in a region | creates the table, on demand, tagged `spore-host:managed-by=spore-host`, `spore-host:component=lifecycle`, `spore-host:scope=<region>`, `spore-host:owner=spawn-ts`, `spore-host:schema=1`, `spore-host:created`. Never `spore-host:role=service`. The reaper removes the table once no tool has an item in it. |
+| Never fails a launch | a refusal, an error or a timeout is one `warn` through `EC2ProviderOptions.logger` (default `console`) per provider, and the launch goes on. A table the identity was refused is not asked again by that provider; a refusal of one table doesn't stop the other. |
+| Waits | only while a teardown holds the lease (or the table is being created or deleted): every 10 s, for at most 10 minutes, as Go. A wait past 30 s is logged. The launch's `signal` ends it. |
+| Caches | a successful mark stands for an hour per provider and scope; concurrent launches (a sweep's members) share one attempt. |
+| Skipped | an `endpoint` provider (substrate, localstack); `lifecycleLease: false`; the spore.host infra account `966362334030`; the global scope outside the `aws` partition (GovCloud, China, ISO), whose table in `us-east-1` those credentials can't reach. |
+
+**Permissions.** A spawn-ts caller needs these on the lifecycle table, as Go
+spawn's `RequiredActions` (held to them by
+`src/aws/testdata/lifecyclemark.spawn-v0.171.0.json`):
+
+```json
+{
+  "Sid": "SporeHostLifecycleLease",
+  "Effect": "Allow",
+  "Action": [
+    "dynamodb:ConditionCheckItem",
+    "dynamodb:UpdateItem",
+    "dynamodb:PutItem",
+    "dynamodb:DeleteItem",
+    "dynamodb:DescribeTable",
+    "dynamodb:CreateTable",
+    "dynamodb:TagResource"
+  ],
+  "Resource": "arn:aws:dynamodb:*:<account>:table/spore-host-lifecycle"
+}
+```
+
+DynamoDB authorizes a transaction per item action (`ConditionCheckItem` and
+`UpdateItem`; `PutItem` because Go counts every action a transaction may hold).
+`DescribeTable`, `CreateTable` and `TagResource` make the table on a region's
+first mark, and `DeleteItem` removes a closing sentinel a crashed teardown left.
+In GovCloud the resource's partition is `aws-us-gov`. Go spawn's
+`spawn setup-account` creates the customer-managed policy
+`spore-host/spawn-user-lifecycle` with these actions. An identity without them
+still launches; its account is "lease unavailable" to the idle teardown, which
+then never tears it down for idleness. `LIFECYCLE_LEASE_ACTIONS` and
+`LIFECYCLE_LEASE_TABLE_ARN` export the list and the ARN pattern.
+
+Divergences from Go, on purpose:
+
+- Go marks the global scope where it creates IAM (`SetupSporedIAMRole`), which a
+  default `spawn launch` does. spawn-ts creates no IAM but always launches on an
+  instance profile, so it marks the global scope on every launch.
+- Go marks at the top of `Client.Launch`, because what follows creates security
+  groups, key pairs and profiles. spawn-ts creates nothing before
+  `RunInstances`, so it marks after the checks, and a refused launch marks
+  nothing.
+- Go writes a failed mark to its diagnostic log and reports it in `spawn doctor`.
+  A browser has neither, so spawn-ts warns once through the logger.
 
 ## Status notices
 

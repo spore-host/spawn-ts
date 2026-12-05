@@ -21,7 +21,7 @@ import {
   type Tag as AwsTag,
 } from "@aws-sdk/client-ec2";
 
-import type { Provider } from "../core/provider.js";
+import type { LaunchOptions, Provider } from "../core/provider.js";
 import type {
   InstanceState,
   LaunchSpec,
@@ -35,6 +35,8 @@ import { buildLinuxBootstrap, checkUserDataSize, encodeLinuxUserData } from "./u
 import { lookupElasticIp } from "./eip.js";
 import { resolveByName } from "../core/resolve.js";
 import type { ElasticIpLookup } from "../core/notices.js";
+import { SCOPE_GLOBAL } from "./lifecycle.js";
+import { LifecycleMarker, arnPartition, leaseClients, type LeaseLogger } from "./lifecyclemark.js";
 
 export interface EC2ProviderOptions {
   region: string;
@@ -68,6 +70,22 @@ export interface EC2ProviderOptions {
    * provider resolves it once via GetCallerIdentity on first launch.
    */
   identity?: LaunchIdentity;
+  /**
+   * Mark spawn active in the account's shared lifecycle lease before each
+   * launch (default true; spawn-ts#143, as Go spawn does). The lease is how the
+   * TTL reaper's idle teardown sees that spawn is in use in an account, and what
+   * fences a launch from a teardown already deleting spawn's resources. It
+   * never fails a launch: see docs/api.md#the-lifecycle-lease-143 for what it does
+   * and the DynamoDB permissions it needs. A provider with an `endpoint`
+   * (substrate, localstack) never marks: an emulator has no account to tear
+   * down. `false` skips it, for a caller whose role is read-only by design.
+   */
+  lifecycleLease?: boolean;
+  /**
+   * Where the lifecycle lease's one diagnostic line goes (a failed mark, once
+   * per provider; a wait on a teardown past 30 s). Default `console`.
+   */
+  logger?: LeaseLogger;
 }
 
 /**
@@ -92,6 +110,8 @@ export class EC2Provider implements Provider {
   private client: EC2Client;
   private opts: EC2ProviderOptions;
   private cachedIdentity?: LaunchIdentity;
+  /** The lifecycle lease's state for these credentials; undefined when the provider doesn't mark. */
+  private readonly lease?: LifecycleMarker;
 
   constructor(opts: EC2ProviderOptions) {
     this.opts = opts;
@@ -106,6 +126,16 @@ export class EC2Provider implements Provider {
         sessionToken: opts.sessionToken,
       },
     });
+    if (!opts.endpoint && opts.lifecycleLease !== false) {
+      this.lease = new LifecycleMarker({
+        factory: leaseClients({
+          accessKeyId: opts.accessKeyId,
+          secretAccessKey: opts.secretAccessKey,
+          sessionToken: opts.sessionToken,
+        }),
+        logger: opts.logger ?? console,
+      });
+    }
   }
 
   /**
@@ -155,7 +185,9 @@ export class EC2Provider implements Provider {
     return this.cachedIdentity;
   }
 
-  async launch(spec: LaunchSpec, launchTimeMs: number): Promise<ManagedInstance> {
+  async launch(spec: LaunchSpec, launchTimeMs: number, opts: LaunchOptions = {}): Promise<ManagedInstance> {
+    const { signal } = opts;
+    signal?.throwIfAborted();
     // Everything that can refuse a launch runs BEFORE the first AWS call, as in
     // Go's Client.Launch: nothing is created (or even asked) for a launch that
     // RunInstances would reject or that must not happen.
@@ -235,6 +267,19 @@ export class EC2Provider implements Provider {
     const hibernation = hibernate
       ? await this.hibernationRequest(imageId, (typeInfo as TypeInfo).memoryMiB!)
       : undefined;
+
+    // Leave no trace (spawn-ts#143): mark spawn active in the lifecycle lease
+    // before the one create, after every refusal. The launch region, and the
+    // global scope, since the instance runs on an IAM instance profile the
+    // global teardown would otherwise be free to delete. It never rejects; it
+    // waits (up to 10 min) only while a teardown holds the lease.
+    await this.lease?.mark(
+      { accountId: identity.accountId, partition: arnPartition(identity.userArn) },
+      this.opts.region,
+      [this.opts.region, SCOPE_GLOBAL],
+      signal,
+    );
+    signal?.throwIfAborted();
 
     const res = await this.client.send(
       new RunInstancesCommand({
