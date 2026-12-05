@@ -30,8 +30,15 @@ export {
   hibernationRootGiB,
 } from "./aws/ec2.js";
 export type { EC2ProviderOptions } from "./aws/ec2.js";
+// The shared-account lifecycle lease a real launch marks (#143): what an
+// identity needs on its table, for a caller building a policy.
+export {
+  REQUIRED_ACTIONS as LIFECYCLE_LEASE_ACTIONS,
+  TABLE_ARN_PATTERN as LIFECYCLE_LEASE_TABLE_ARN,
+} from "./aws/lifecyclemark.js";
+export type { LeaseLogger } from "./aws/lifecyclemark.js";
 
-export type { Provider } from "./core/provider.js";
+export type { Provider, LaunchOptions } from "./core/provider.js";
 export type {
   LaunchSpec,
   ManagedInstance,

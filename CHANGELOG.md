@@ -20,10 +20,72 @@ version strings agree.
 
 ### Added
 
+- **A real launch marks the shared-account lifecycle lease, as Go spawn does**
+  ([#143](https://github.com/spore-host/spawn-ts/issues/143), part of
+  spore-host/spore-host#752). Before `RunInstances`, and after every check that
+  can refuse the launch, `EC2Provider.launch` marks spawn active in the DynamoDB
+  table `spore-host-lifecycle` for the launch region, and for the global scope
+  (in `us-east-1`) when the launch runs on an IAM instance profile
+  (`iamInstanceProfile`), as Go marks global where it sets up the profile.
+  Until now nothing spawn-ts launched was marked. In an
+  account where only spawn-ts launched, every region stayed "lease unavailable"
+  and the TTL reaper's idle teardown never fired. In a region another creator
+  had marked, a teardown already holding the lease was not fenced by a
+  spawn-ts launch (spore-host/spawn#1657).
+  - **The protocol is libs `lifecycle.MarkActive` at v0.57.0**, ported in
+    `src/aws/lifecycle.ts`: a pulse, as Go spawn's launch writes, not a creator
+    mark with an end. The table is created, tagged, on a region's first mark.
+    The mark waits only while something blocks it, a teardown's lease above
+    all (every 10 s, up to 10 minutes for the whole mark, region and global
+    together, where Go allows 10 per scope), and takes over a closing sentinel
+    a crashed teardown left.
+  - **It is a wire contract with Go.** `scripts/gen-lifecycle-fixtures.sh`
+    renders every request libs sends, with the answer libs's in-memory
+    DynamoDB gave it, for 15 scenarios, and Go spawn's `pkg/lifecyclemark`
+    constants and decisions (v0.171.0). The tests replay them and require the
+    same requests. A Go reader then judges a spawn-ts mark as it judges a Go
+    one.
+  - **It never fails a launch**, as Go's doesn't. Each kind of failure (a
+    refusal, a wait on a teardown, a closing table, any other) is logged once
+    per table region through the new `EC2ProviderOptions.logger`, and the
+    launch goes on. The default logger sends warnings to `console.warn`
+    (stderr under Node) and drops debug lines, so stdout stays clean. A wait
+    that runs out is reported as what it is: a teardown running now, which may
+    delete spawn resources the launch uses. A table the identity was refused
+    is not asked again; a refusal of one table doesn't stop the other, and
+    neither does a logger that throws.
+  - **Skipped** for an `endpoint` provider (substrate), with the new
+    `lifecycleLease: false`, in the spore.host infra account `966362334030`,
+    and for the global scope outside the `aws` partition.
+  - **Permissions**: `dynamodb:ConditionCheckItem`, `UpdateItem`, `PutItem`,
+    `DeleteItem`, `DescribeTable`, `CreateTable` and `TagResource` on
+    `arn:aws:dynamodb:*:<account>:table/spore-host-lifecycle`. An identity
+    without them still launches. See
+    [docs/api.md](docs/api.md#the-lifecycle-lease-143).
+    `LIFECYCLE_LEASE_ACTIONS` and `LIFECYCLE_LEASE_TABLE_ARN` export them.
+  - **New dependency** `@aws-sdk/client-dynamodb`, imported on the first real
+    launch only. The page's entry chunks are unchanged. The client is a new
+    lazy chunk of 95 kB (26 kB gzipped), and the lease code adds 15 kB (5 kB
+    gzipped) to the lazy EC2 chunk.
+- **`SpawnClient.launch(input, { signal })` and `Provider.launch(spec, t, { signal })`
+  take an `AbortSignal`.** It abandons the launch before anything is created,
+  including during a wait on the lease, and rejects with the new `SpawnError`
+  code `Aborted` (the signal's reason as `cause`), which
+  `isAmbiguousLaunchError` calls definite. The code comes from the caller's
+  signal, never from an error's name. A `RunInstances` already sent is not
+  interrupted. Callers sharing a `clientToken` abort for themselves: each is
+  rejected alone, and the shared request is abandoned only once all of them
+  have aborted.
 - `SECURITY.md`: report vulnerabilities privately through GitHub's private vulnerability reporting (the repository's Security tab), not public issues.
 
 ### Changed
 
+- **A real launch makes DynamoDB calls before `RunInstances`, and can wait up
+  to 10 minutes** while a teardown holds the account's lifecycle lease (#143,
+  above). Concurrent calls sharing a `clientToken` no longer share the first
+  caller's signal: each caller's is its own. That is a change of observable behaviour for an existing caller, so
+  the release carrying it is a MINOR. `SpawnErrorCode` gains `Aborted`, so an
+  exhaustive `switch` over it needs a case.
 - **`spawn:ready-token` is replaced by `spawn:ready-auth` in the post-launch tag
   list** (`POST_LAUNCH_INSTANCE_TAGS` and its Go fixture), following
   [spawn#1603](https://github.com/spore-host/spawn/pull/1603). That change moves DCV

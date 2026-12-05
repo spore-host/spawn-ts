@@ -16,7 +16,7 @@
 // Everything is provider-agnostic: swap MockProvider ↔ EC2Provider without
 // touching this file or its consumers.
 
-import type { Provider } from "./provider.js";
+import type { LaunchOptions, Provider } from "./provider.js";
 import type {
   LaunchSpec,
   LifecycleAction,
@@ -193,6 +193,30 @@ export interface LaunchInput {
   clientToken?: string;
 }
 
+/** A launch shared by every concurrent call with its clientToken. */
+interface SharedLaunch {
+  promise: Promise<ManagedInstance>;
+  /** Aborts the launch: only when no caller still waits on it. */
+  controller: AbortController;
+  /** Callers still waiting (a caller with no signal never stops). */
+  live: number;
+}
+
+/**
+ * The rejection of a launch its caller aborted: code `Aborted`, the signal's
+ * reason as the cause. `others` is how many callers sharing its clientToken
+ * still wait on it, for whom it goes on.
+ */
+function abortedLaunch(signal: AbortSignal, others = 0): SpawnError {
+  const reason: unknown = signal.reason;
+  const why = reason instanceof Error ? reason.message : reason === undefined ? "aborted" : String(reason);
+  const message =
+    others > 0
+      ? `launch aborted by this caller (${why}); it goes on for the ${others} other caller(s) sharing its clientToken`
+      : `launch aborted before anything was created (${why})`;
+  return new SpawnError({ operation: "launch", message, code: "Aborted", aws: false, cause: reason });
+}
+
 /** A new launch-intent token for `LaunchInput.clientToken`. */
 export function newLaunchToken(): string {
   return `spawn-ts-${globalThis.crypto.randomUUID()}`;
@@ -210,7 +234,7 @@ export class SpawnClient {
   private warned = new Set<string>();
   private lastInstances: ManagedInstance[] = [];
   /** In-flight launches by clientToken, so one intent makes one request. */
-  private launching = new Map<string, Promise<ManagedInstance>>();
+  private launching = new Map<string, SharedLaunch>();
   private listStatus: ListState = { status: "loading", instances: [] };
   /** Active fan-outs (sweeps/queues/job arrays) pumped on each monitor tick. */
   private fanOuts = new Map<
@@ -633,23 +657,70 @@ export class SpawnClient {
    * `LaunchRefused` for a launch refused before any AWS call, else the AWS code
    * (`InsufficientInstanceCapacity`, `UnauthorizedOperation`, …) when AWS gave
    * one. The message is unchanged from what it was before typing (#125).
+   *
+   * `opts.signal` abandons the launch before anything is created: the call
+   * rejects with code `Aborted`, including while it waits on the account's
+   * lifecycle lease (spawn-ts#143). Concurrent calls with one `clientToken`
+   * share one request: a caller whose signal aborts stops waiting and is
+   * rejected alone, and the request itself is abandoned only once every
+   * caller's signal has aborted (a caller with no signal never aborts it).
    */
-  launch(input: LaunchInput): Promise<ManagedInstance> {
+  launch(input: LaunchInput, opts: LaunchOptions = {}): Promise<ManagedInstance> {
+    const { signal } = opts;
+    if (signal?.aborted) return Promise.reject(abortedLaunch(signal));
     const token = input.clientToken;
-    if (!token) return this.launchOnce(input);
-    const pending = this.launching.get(token);
-    if (pending) return pending;
-    const p = this.launchOnce(input);
-    this.launching.set(token, p);
-    const done = () => void this.launching.delete(token);
-    p.then(done, done);
-    return p;
+    if (!token) return this.launchOnce(input, signal);
+    let shared = this.launching.get(token);
+    if (!shared) {
+      const controller = new AbortController();
+      const sh: SharedLaunch = { controller, live: 0, promise: this.launchOnce(input, controller.signal) };
+      this.launching.set(token, sh);
+      const done = () => {
+        if (this.launching.get(token) === sh) this.launching.delete(token);
+      };
+      sh.promise.then(done, done);
+      shared = sh;
+    }
+    return this.joinLaunch(shared, token, signal);
+  }
+
+  /**
+   * One caller of a shared launch. Without a signal it gets the shared promise
+   * itself, as before (no extra microtask for the fan-out pumps); with one, a
+   * promise that rejects when that signal aborts, and the last caller to abort
+   * abandons the launch.
+   */
+  private joinLaunch(sh: SharedLaunch, token: string, signal?: AbortSignal): Promise<ManagedInstance> {
+    sh.live++;
+    if (!signal) return sh.promise;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        const others = --sh.live;
+        reject(abortedLaunch(signal, others));
+        if (others === 0) {
+          // A later call with this token starts afresh rather than joining an abandoned launch.
+          if (this.launching.get(token) === sh) this.launching.delete(token);
+          sh.controller.abort(signal.reason);
+        }
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      sh.promise.then(
+        (inst) => {
+          signal.removeEventListener("abort", onAbort);
+          resolve(inst);
+        },
+        (err: unknown) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(err);
+        },
+      );
+    });
   }
 
   // Typed at each throw rather than by wrapping the whole method: a wrapper
   // promise adds a microtask per launch, and fan-out pumps (sweeps, queues,
   // arrays) are sensitive to that ordering.
-  private async launchOnce(input: LaunchInput): Promise<ManagedInstance> {
+  private async launchOnce(input: LaunchInput, signal?: AbortSignal): Promise<ManagedInstance> {
     const refused = (message: string) =>
       new SpawnError({ operation: "launch", message, code: "LaunchRefused", aws: false });
     let spec: LaunchSpec;
@@ -686,8 +757,13 @@ export class SpawnClient {
 
     let inst: ManagedInstance;
     try {
-      inst = await this.provider.launch(spec, this.now());
+      inst = await this.provider.launch(spec, this.now(), { signal });
     } catch (err) {
+      // Aborted only when it is this launch's own abort: the provider stopped
+      // on the signal's reason, before creating anything. An error a provider
+      // happens to name AbortError, or an AWS answer to a RunInstances sent
+      // before the abort, keeps its own code.
+      if (signal?.aborted && err === signal.reason) throw abortedLaunch(signal);
       throw toSpawnError(err, "launch");
     }
     // From here the instance exists. If anything below fails, launch() rejects,

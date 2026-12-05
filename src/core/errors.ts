@@ -40,6 +40,11 @@ export type SpawnErrorCode =
   | "OneTimeSpot"
   | "NotHibernatable"
   | "NetworkError"
+  /**
+   * The caller's AbortSignal ended a launch before it created anything.
+   * SpawnClient sets it from the signal, never from an error's name.
+   */
+  | "Aborted"
   | "Unknown";
 
 export class SpawnError extends Error {
@@ -210,6 +215,8 @@ export function describeSpawnError(e: SpawnError): string {
       return "AWS is busy. Try again in a few seconds.";
     case "NetworkError":
       return `Couldn't reach AWS to ${verb}. Check your connection.`;
+    case "Aborted":
+      return `Cancelled before AWS was asked to ${verb}.`;
     default:
       return `Couldn't ${verb}: ${e.message.replace(/\.$/, "")}.`;
   }

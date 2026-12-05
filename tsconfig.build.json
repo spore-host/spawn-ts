@@ -10,5 +10,5 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/main.ts"]
+  "exclude": ["src/**/*.test.ts", "src/main.ts", "src/vitest.setup.ts"]
 }

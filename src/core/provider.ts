@@ -12,6 +12,16 @@
 import type { LaunchSpec, ManagedInstance } from "./types.js";
 import type { ElasticIpLookup } from "./notices.js";
 
+/** Per-call options for {@link Provider.launch}. */
+export interface LaunchOptions {
+  /**
+   * Abandons the launch. Checked before the provider creates anything: an
+   * abort before then rejects with the signal's reason and creates nothing. A
+   * create already sent is not interrupted (its result could not be known).
+   */
+  signal?: AbortSignal;
+}
+
 export interface Provider {
   /** Human label for the active backend, shown in the UI ("mock", "aws:us-east-1", "substrate"). */
   readonly label: string;
@@ -20,7 +30,7 @@ export interface Provider {
   readonly isReal: boolean;
 
   /** Launch one instance from a spec at the given launch time (ms epoch). */
-  launch(spec: LaunchSpec, launchTimeMs: number): Promise<ManagedInstance>;
+  launch(spec: LaunchSpec, launchTimeMs: number, opts?: LaunchOptions): Promise<ManagedInstance>;
 
   /** List all spawn-managed instances (spawn:managed=true), excluding terminated by default. */
   list(includeTerminated?: boolean): Promise<ManagedInstance[]>;

@@ -20,6 +20,8 @@ export default defineConfig({
     },
   },
   test: {
+    // No test marks the lifecycle lease unless it asks to (src/vitest.setup.ts).
+    setupFiles: ["src/vitest.setup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
@@ -31,6 +33,7 @@ export default defineConfig({
         "src/core/provider.ts", // pure interface — no executable code
         "src/index.ts",
         "src/main.ts",
+        "src/vitest.setup.ts",
       ],
       reporter: ["text", "html", "lcov"],
     },

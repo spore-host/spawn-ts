@@ -66,6 +66,12 @@ describe("awsErrorCode / toSpawnError", () => {
     expect(toSpawnError(new Error("something else"), "stop")).toMatchObject({ code: "Unknown", aws: false });
   });
 
+  it("never infers Aborted from an error's name", () => {
+    // Only SpawnClient, from the caller's own signal, codes a launch Aborted.
+    expect(toSpawnError(new DOMException("This operation was aborted", "AbortError"), "launch").code).toBe("Unknown");
+    expect(toSpawnError(new DOMException("timed out", "TimeoutError"), "launch").code).toBe("Unknown");
+  });
+
   it("says in words what failed, naming the action", () => {
     const say = (code: string, op: Parameters<typeof toSpawnError>[1]) =>
       describeSpawnError(toSpawnError(awsError(code, "raw"), op, ID));

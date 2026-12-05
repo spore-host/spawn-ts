@@ -125,6 +125,11 @@ spawn.setProvider(new EC2Provider({ region: "us-east-1", accessKeyId, secretAcce
   ([#351](https://github.com/scttfrdmn/substrate/issues/351)).
 - **real AWS** — `@aws-sdk/client-ec2` v3 direct from the browser. Billable.
   A safety guard refuses an unbounded real launch (no TTL *and* no cost limit).
+  Each launch first marks spawn active in the account's shared lifecycle lease
+  (DynamoDB `spore-host-lifecycle`), as Go spawn does, so the TTL reaper's idle
+  teardown can see spawn-ts activity and can't race a launch. It never fails a
+  launch. The DynamoDB actions it needs are in
+  [docs/api.md](docs/api.md#the-lifecycle-lease-143).
 
 ## Develop
 
@@ -149,6 +154,28 @@ SUBSTRATE_ENDPOINT=http://localhost:4566 npm test
 
 It verifies the full launch → list → get → terminate round-trip and that the
 SpawnClient monitor self-terminates an expired-TTL instance over the wire.
+
+### Regenerating the Go fixtures
+
+Where spawn-ts must match Go byte for byte, the tests compare against fixtures
+rendered from published Go modules, never hand-edited. Both scripts need a Go
+toolchain and the Go module proxy, and no AWS:
+
+```bash
+# The bootstrap, launch parity and tag vectors, from a spawn release.
+scripts/gen-go-fixtures.sh 0.164.0
+
+# The lifecycle lease's wire contract: every request libs's MarkActive sends
+# (src/aws/testdata/lifecycle-markactive.libs-v<L>.json), and Go spawn's
+# pkg/lifecyclemark constants and decisions (lifecyclemark.spawn-v<S>.json).
+scripts/gen-lifecycle-fixtures.sh 0.57.0 0.171.0
+```
+
+When moving the lifecycle versions, update the fixture names in
+`src/aws/lifecycle.contract.test.ts`, `src/aws/lifecyclemark.test.ts` and
+`src/aws/ec2.lease.test.ts`, delete the old fixtures, and read the diff: a
+changed request is a change to the wire contract, which `src/aws/lifecycle.ts`
+must follow before the tests pass.
 
 ## Status
 

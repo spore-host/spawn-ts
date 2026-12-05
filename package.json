@@ -55,6 +55,7 @@
     "release:check": "node scripts/release-check.mjs && npm run typecheck && npm test && npm run build:lib && npm run check:exports && npm run check:imports"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1156.0",
     "@aws-sdk/client-ec2": "^3.700.0",
     "@aws-sdk/client-service-quotas": "^3.1094.0",
     "@aws-sdk/client-ssm": "^3.1093.0",
