@@ -1,6 +1,6 @@
 {
   "name": "@spore-host/spawn-ts",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "type": "module",
   "description": "Browser-native spawn: launch and self-terminate AWS EC2 instances, entirely from a web page.",
   "keywords": [
@@ -25,19 +25,51 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./auth": { "types": "./dist/auth/index.d.ts", "import": "./dist/auth/index.js" },
-    "./ssm": { "types": "./dist/ssm/index.d.ts", "import": "./dist/ssm/index.js" },
-    "./terminal": { "types": "./dist/terminal.d.ts", "import": "./dist/terminal.js" },
-    "./quotas": { "types": "./dist/quotas.d.ts", "import": "./dist/quotas.js" },
-    "./dns": { "types": "./dist/dns/index.d.ts", "import": "./dist/dns/index.js" },
-    "./transfer": { "types": "./dist/transfer/index.d.ts", "import": "./dist/transfer/index.js" },
-    "./portal": { "types": "./dist/portal/portal-core.d.ts", "import": "./dist/portal/portal-core.js" },
-    "./ui": { "types": "./dist/ui/index.d.ts", "import": "./dist/ui/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "import": "./dist/auth/index.js"
+    },
+    "./ssm": {
+      "types": "./dist/ssm/index.d.ts",
+      "import": "./dist/ssm/index.js"
+    },
+    "./terminal": {
+      "types": "./dist/terminal.d.ts",
+      "import": "./dist/terminal.js"
+    },
+    "./quotas": {
+      "types": "./dist/quotas.d.ts",
+      "import": "./dist/quotas.js"
+    },
+    "./dns": {
+      "types": "./dist/dns/index.d.ts",
+      "import": "./dist/dns/index.js"
+    },
+    "./transfer": {
+      "types": "./dist/transfer/index.d.ts",
+      "import": "./dist/transfer/index.js"
+    },
+    "./portal": {
+      "types": "./dist/portal/portal-core.d.ts",
+      "import": "./dist/portal/portal-core.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
     "./ui/style.css": "./dist/ui/dashboard.css"
   },
-  "files": ["dist", "NOTICE"],
-  "sideEffects": ["**/*.css"],
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite",
     "dev:demo": "vite demo/direct",
