@@ -2,15 +2,24 @@
 // ports from Go spawn's pkg/lifecyclemark, at the spawn version
 // scripts/gen-lifecycle-fixtures.sh pins: the constants, and the decisions as
 // vectors (which scopes reach the control region's table, which errors are a
-// refusal). src/aws/lifecyclemark.test.ts holds the port to them.
+// refusal, which scopes a launch marks, what each kind of failed mark does).
+// src/aws/lifecyclemark.test.ts holds the port to them.
 //
 // Usage: go run ./internal/spawntsleasefixtures <out.json>
 package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
 	"os"
+	"time"
+
+	"github.com/aws/smithy-go"
+	"github.com/spore-host/libs/lifecycle"
 
 	"github.com/spore-host/spawn/pkg/footprintspawn"
 	"github.com/spore-host/spawn/pkg/lifecyclemark"
@@ -116,22 +125,132 @@ func main() {
 		tables = append(tables, tableRow{s, lifecyclemark.SpawnTSTableRegion(s)})
 	}
 
+	var profilePattern string
+	for _, p := range footprintspawn.Patterns {
+		if p.Type == footprintspawn.TypeInstanceProfile {
+			profilePattern = p.Pattern.String()
+		}
+	}
+
+	type scopesRow struct {
+		Region  string   `json:"region"`
+		Profile string   `json:"profile"`
+		Scopes  []string `json:"scopes"`
+	}
+	var launchScopes []scopesRow
+	for _, c := range []struct{ region, profile string }{
+		{"us-west-2", ""},
+		{"us-west-2", "spored-instance-profile"},
+		{"us-west-2", "SPORED-Instance-Profile"},
+		{"eu-west-1", "spawn-instance-0123abcd"},
+		{"us-east-1", "spawn-instance-pool-7"},
+		{"us-west-2", "spawn-instance-"},
+		{"us-west-2", "spored-instance-profile-old"},
+		{"us-west-2", "my-spored-instance-profile"},
+		{"us-west-2", "spored-instance-role"},
+		{"us-west-2", "my-team-profile"},
+		{"us-gov-west-1", "spored-instance-profile"},
+	} {
+		launchScopes = append(launchScopes, scopesRow{c.region, c.profile, lifecyclemark.LaunchScopes(c.region, c.profile)})
+	}
+
+	// Each failed MarkActive as an error spawn-ts can build its own form of:
+	// a lifecycle.WaitError by blocker, an AWS API error by code, a plain
+	// error, or a network failure (net: timeout, dns, dial, read).
+	type failErr struct {
+		Wait    string `json:"wait,omitempty"`
+		Owner   string `json:"owner,omitempty"`
+		Code    string `json:"code,omitempty"`
+		Net     string `json:"net,omitempty"`
+		Message string `json:"message,omitempty"`
+	}
+	type failRow struct {
+		Scope        string  `json:"scope"`
+		Error        failErr `json:"error"`
+		Kind         string  `json:"kind"`
+		Refuses      bool    `json:"refuses"`
+		AfterMs      []int64 `json:"afterMs"`
+		Skipped      []bool  `json:"skipped"`
+		OtherSkipped []bool  `json:"otherSkipped"`
+	}
+	unreachableFor := lifecyclemark.SpawnTSUnreachableFor().Milliseconds()
+	afterMs := []int64{0, unreachableFor - 1, unreachableFor, 24 * time.Hour.Milliseconds()}
+	build := func(scope string, f failErr) error {
+		switch {
+		case f.Wait != "":
+			we := &lifecycle.WaitError{Tool: lifecyclemark.Tool, Scope: scope, Waited: 10 * time.Minute, Blocker: f.Wait}
+			if f.Owner != "" {
+				we.Owner, we.Heartbeat = f.Owner, time.Date(2026, 12, 5, 16, 59, 0, 0, time.UTC)
+			}
+			return we
+		case f.Code != "":
+			return fmt.Errorf("lifecycle: mark tool#spawn#%s active: %w", scope, &smithy.GenericAPIError{Code: f.Code, Message: f.Message})
+		case f.Net == "timeout":
+			return fmt.Errorf("lifecycle: mark tool#spawn#%s active: operation error DynamoDB: TransactWriteItems: %w", scope, context.DeadlineExceeded)
+		case f.Net == "dns":
+			return fmt.Errorf("lifecycle: mark tool#spawn#%s active: %w", scope,
+				&net.DNSError{Err: "no such host", Name: "dynamodb." + scope + ".amazonaws.com", IsNotFound: true})
+		case f.Net == "dial":
+			return fmt.Errorf("lifecycle: mark tool#spawn#%s active: %w", scope,
+				&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connect: connection refused")})
+		case f.Net == "read":
+			return fmt.Errorf("lifecycle: mark tool#spawn#%s active: %w", scope,
+				&net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection reset by peer")})
+		case f.Net != "":
+			panic("unknown net failure " + f.Net)
+		}
+		return errors.New(f.Message)
+	}
+	var failures []failRow
+	for _, c := range []failRow{
+		{Scope: "us-west-2", Error: failErr{Wait: "lease", Owner: "spawn-ttl-reaper/us-east-1"}},
+		{Scope: "global", Error: failErr{Wait: "lease", Owner: "spawn-ttl-reaper/us-east-1"}},
+		{Scope: "us-west-2", Error: failErr{Wait: "sentinel"}},
+		{Scope: "global", Error: failErr{Wait: "sentinel"}},
+		{Scope: "us-west-2", Error: failErr{Wait: "conflict"}},
+		{Scope: "us-west-2", Error: failErr{Wait: "table"}},
+		{Scope: "us-west-2", Error: failErr{Wait: "table CREATING"}},
+		{Scope: "us-west-2", Error: failErr{Wait: "table DELETING"}},
+		{Scope: "us-west-2", Error: failErr{Code: "AccessDeniedException", Message: "User: x is not authorized to perform: dynamodb:UpdateItem"}},
+		{Scope: "global", Error: failErr{Code: "AccessDeniedException", Message: "denied by an SCP"}},
+		{Scope: "us-west-2", Error: failErr{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"}},
+		{Scope: "us-west-2", Error: failErr{Code: "ThrottlingException", Message: "Rate exceeded"}},
+		{Scope: "us-west-2", Error: failErr{Code: "ProvisionedThroughputExceededException", Message: "slow down"}},
+		{Scope: "us-west-2", Error: failErr{Code: "InternalServerError", Message: "try again"}},
+		{Scope: "us-west-2", Error: failErr{Code: "TransactionConflictException", Message: "conflict"}},
+		{Scope: "us-west-2", Error: failErr{Net: "timeout"}},
+		{Scope: "global", Error: failErr{Net: "timeout"}},
+		{Scope: "us-west-2", Error: failErr{Net: "dns"}},
+		{Scope: "us-west-2", Error: failErr{Net: "dial"}},
+		{Scope: "us-west-2", Error: failErr{Net: "read"}},
+		{Scope: "us-west-2", Error: failErr{Message: "lifecycle: spore-host-lifecycle in us-west-2 is \"ARCHIVED\""}},
+	} {
+		c.AfterMs = afterMs
+		c.Kind, c.Refuses, c.Skipped, c.OtherSkipped = lifecyclemark.SpawnTSFailure(c.Scope, build(c.Scope, c.Error), afterMs)
+		failures = append(failures, c)
+	}
+
 	out := map[string]any{
-		"tool":            string(lifecyclemark.Tool),
-		"controlRegion":   lifecyclemark.ControlRegion,
-		"scopeGlobal":     lifecyclemark.ScopeGlobal,
-		"requiredActions": lifecyclemark.RequiredActions,
-		"tableArnPattern": lifecyclemark.TableARNPattern,
-		"userPolicy":      lifecyclemark.UserPolicy,
-		"infraAccountId":  footprintspawn.InfraAccountID,
-		"cacheForMs":      lifecyclemark.SpawnTSCacheFor().Milliseconds(),
-		"waitNoticeMs":    lifecyclemark.SpawnTSWaitNotice().Milliseconds(),
-		"globalReachable": reach,
-		"globalReachFor":  reachFor,
-		"arnPartition":    arns,
-		"isRefusal":       refusals,
-		"tableRegion":     tables,
-		"cliOwner":        lifecyclemark.Owner,
+		"tool":                   string(lifecyclemark.Tool),
+		"controlRegion":          lifecyclemark.ControlRegion,
+		"scopeGlobal":            lifecyclemark.ScopeGlobal,
+		"requiredActions":        lifecyclemark.RequiredActions,
+		"tableArnPattern":        lifecyclemark.TableARNPattern,
+		"userPolicy":             lifecyclemark.UserPolicy,
+		"infraAccountId":         footprintspawn.InfraAccountID,
+		"cacheForMs":             lifecyclemark.SpawnTSCacheFor().Milliseconds(),
+		"waitNoticeMs":           lifecyclemark.SpawnTSWaitNotice().Milliseconds(),
+		"callTimeoutMs":          lifecyclemark.SpawnTSCallTimeout().Milliseconds(),
+		"unreachableForMs":       unreachableFor,
+		"instanceProfilePattern": profilePattern,
+		"launchScopes":           launchScopes,
+		"failures":               failures,
+		"globalReachable":        reach,
+		"globalReachFor":         reachFor,
+		"arnPartition":           arns,
+		"isRefusal":              refusals,
+		"tableRegion":            tables,
+		"cliOwner":               lifecyclemark.Owner,
 	}
 	var b bytes.Buffer
 	e := json.NewEncoder(&b)

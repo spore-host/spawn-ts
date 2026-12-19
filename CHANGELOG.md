@@ -18,6 +18,60 @@ version strings agree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A launch no longer runs into a teardown that holds the lifecycle lease**
+  ([#150](https://github.com/spore-host/spawn-ts/issues/150), following
+  spore-host/spawn#1726; part of spore-host/spore-host#752). When a teardown
+  holds the lease of a scope a launch marks, or is deleting that scope's
+  lifecycle table (its closing sentinel), all through the mark's 10-minute
+  wait, `EC2Provider.launch` now rejects with the new `TeardownRunningError`
+  and sends no `RunInstances`, as Go spawn's launch fails with
+  `ErrTeardownRunning`. Until now spawn-ts launched anyway once the wait ran
+  out, onto spawn resources (an instance profile, a key pair) the teardown was
+  about to delete.
+  - The error carries the `scope`, the `blocker` (`lease` or `sentinel`),
+    `waitedMs`, and the lease's `owner` and `heartbeat`, and is exported from
+    the package. `SpawnClient.launch` rejects with the new `SpawnError` code
+    `TeardownRunning`, its `cause` the `TeardownRunningError`;
+    `isAmbiguousLaunchError` calls it definite, as nothing was created.
+  - The scopes after the refused one are not marked. A later launch by the
+    same provider doesn't wait for that teardown again: while a teardown is
+    still in the way it is refused at once with the same error, and once none
+    is it marks as usual.
+  - Every other failure of the lease (a refused table, throttling, DynamoDB
+    unreachable, a wait that ran out on anything but a teardown) still lets
+    the launch go on, logged once per kind and table. The refusal's own log
+    line is now `debug`, as the rejection carries it.
+
+### Changed
+
+- **The lease follows Go spawn v0.179.0** (spore-host/spawn#1743,
+  spore-host/spawn#1752):
+  - **Each call to a lease table is bounded at 5 s**, the SDK's retries
+    included. A table that doesn't answer in that time, or can't be reached
+    at all (a failed DNS lookup or connect, a failed `fetch`), is not asked
+    again by that provider for 10 minutes, then is. Before, each request could
+    hang for 15 s, and an unreachable table was asked again at every launch. A
+    refused table is still skipped for the provider's life.
+  - **The global scope is marked only when the instance runs on spawn's
+    IAM**, as Go's `LaunchScopes`: an instance profile Go's teardown may
+    delete (`spored-instance-profile` or any `spawn-instance-*`, in any case;
+    an ARN is judged by its name). A launch on a profile of your own marks
+    only its region, and neither waits on nor is refused by a global
+    teardown, which never deletes that profile.
+- **`SpawnErrorCode` gains `TeardownRunning`**, so an exhaustive `switch` over
+  it needs a case. With the launch's new rejection (above), that is a change
+  of observable behaviour, so the release carrying it is a MINOR.
+- **The lease's parity fixtures move to spawn v0.179.0 and libs v0.60.0**, the
+  libs that spawn release builds with: `lifecyclemark.spawn-v0.179.0.json` and
+  `lifecycle-markactive.libs-v0.60.0.json`. libs's `MarkActive` requests are
+  unchanged since v0.57.0, and its fixture is byte-identical. The spawn
+  fixture now also holds the call bound, the unreachable window, the
+  instance-profile pattern, `LaunchScopes`, and what each kind of failed mark
+  does (whether it refuses the launch, and how long its table is skipped), and
+  the tests hold spawn-ts to them.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added

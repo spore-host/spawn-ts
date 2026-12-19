@@ -127,9 +127,10 @@ spawn.setProvider(new EC2Provider({ region: "us-east-1", accessKeyId, secretAcce
   A safety guard refuses an unbounded real launch (no TTL *and* no cost limit).
   Each launch first marks spawn active in the account's shared lifecycle lease
   (DynamoDB `spore-host-lifecycle`), as Go spawn does, so the TTL reaper's idle
-  teardown can see spawn-ts activity and can't race a launch. It never fails a
-  launch. The DynamoDB actions it needs are in
-  [docs/api.md](docs/api.md#the-lifecycle-lease-143).
+  teardown can see spawn-ts activity and can't race a launch. It fails a launch
+  only while a teardown is running in the account (a `TeardownRunningError`,
+  before anything is created); nothing else about the lease does. The DynamoDB
+  actions it needs are in [docs/api.md](docs/api.md#the-lifecycle-lease-143).
 
 ## Develop
 
@@ -168,7 +169,7 @@ scripts/gen-go-fixtures.sh 0.164.0
 # The lifecycle lease's wire contract: every request libs's MarkActive sends
 # (src/aws/testdata/lifecycle-markactive.libs-v<L>.json), and Go spawn's
 # pkg/lifecyclemark constants and decisions (lifecyclemark.spawn-v<S>.json).
-scripts/gen-lifecycle-fixtures.sh 0.57.0 0.171.0
+scripts/gen-lifecycle-fixtures.sh 0.60.0 0.179.0
 ```
 
 When moving the lifecycle versions, update the fixture names in

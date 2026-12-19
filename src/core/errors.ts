@@ -45,6 +45,14 @@ export type SpawnErrorCode =
    * SpawnClient sets it from the signal, never from an error's name.
    */
   | "Aborted"
+  /**
+   * A teardown running in the account holds the lifecycle lease of a scope the
+   * launch needs, or is deleting its table (spawn-ts#150, Go spawn's
+   * ErrTeardownRunning), so the launch created nothing: the teardown may delete
+   * what it would use. `cause` is the TeardownRunningError. Try again once the
+   * teardown has finished.
+   */
+  | "TeardownRunning"
   | "Unknown";
 
 export class SpawnError extends Error {
@@ -148,6 +156,7 @@ export function toSpawnError(err: unknown, operation: SpawnOperation, instanceId
   // fetch() rejects with a TypeError when the network fails, in every browser.
   if (err instanceof TypeError && /fetch|network|load failed/i.test(message)) local = "NetworkError";
   else if (err instanceof Error && err.name === "AmbiguousNameError") local = "AmbiguousName";
+  else if (err instanceof Error && err.name === "TeardownRunningError") local = "TeardownRunning";
   else local = LOCAL_CODES.find(([re]) => re.test(message))?.[1] ?? "Unknown";
   return new SpawnError({ operation, instanceId, message, code: local, aws: false, cause: err });
 }
@@ -217,6 +226,8 @@ export function describeSpawnError(e: SpawnError): string {
       return `Couldn't reach AWS to ${verb}. Check your connection.`;
     case "Aborted":
       return `Cancelled before AWS was asked to ${verb}.`;
+    case "TeardownRunning":
+      return `Couldn't ${verb}: spore.host is tearing down spawn's idle resources in this account right now. Nothing was launched; try again once it has finished.`;
     default:
       return `Couldn't ${verb}: ${e.message.replace(/\.$/, "")}.`;
   }
