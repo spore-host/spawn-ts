@@ -35,8 +35,14 @@ import { buildLinuxBootstrap, checkUserDataSize, encodeLinuxUserData } from "./u
 import { lookupElasticIp } from "./eip.js";
 import { resolveByName } from "../core/resolve.js";
 import type { ElasticIpLookup } from "../core/notices.js";
-import { SCOPE_GLOBAL } from "./lifecycle.js";
-import { DEFAULT_LEASE_LOGGER, LifecycleMarker, arnPartition, leaseClients, type LeaseLogger } from "./lifecyclemark.js";
+import {
+  DEFAULT_LEASE_LOGGER,
+  LifecycleMarker,
+  arnPartition,
+  launchScopes,
+  leaseClients,
+  type LeaseLogger,
+} from "./lifecyclemark.js";
 
 export interface EC2ProviderOptions {
   region: string;
@@ -74,18 +80,21 @@ export interface EC2ProviderOptions {
    * Mark spawn active in the account's shared lifecycle lease before each
    * launch (default true; spawn-ts#143, as Go spawn does). The lease is how the
    * TTL reaper's idle teardown sees that spawn is in use in an account, and what
-   * fences a launch from a teardown already deleting spawn's resources. It
-   * never fails a launch: see docs/api.md#the-lifecycle-lease-143 for what it does
-   * and the DynamoDB permissions it needs. A provider with an `endpoint`
-   * (substrate, localstack) never marks: an emulator has no account to tear
-   * down. `false` skips it, for a caller whose role is read-only by design.
+   * fences a launch from a teardown already deleting spawn's resources. It fails
+   * a launch only while such a teardown runs (a `TeardownRunningError`, #150);
+   * nothing else about it does. See docs/api.md#the-lifecycle-lease-143 for
+   * what it does and the DynamoDB permissions it needs. A provider with an
+   * `endpoint` (substrate, localstack) never marks: an emulator has no account
+   * to tear down. `false` skips it, for a caller whose role is read-only by
+   * design.
    */
   lifecycleLease?: boolean;
   /**
-   * Where the lifecycle lease's lines go: a failed mark (once per kind of
-   * failure and table region, per provider) and a wait past 30 s as `warn`, the
-   * rest as `debug`. Default: `warn` to `console.warn` (stderr under Node) and
-   * nothing else, so stdout stays clean.
+   * Where the lifecycle lease's lines go: a failed mark that lets the launch go
+   * on (once per kind of failure and table region, per provider) and a wait
+   * past 30 s as `warn`, the rest (a teardown's refusal, which the launch
+   * rejects with, included) as `debug`. Default: `warn` to `console.warn`
+   * (stderr under Node) and nothing else, so stdout stays clean.
    */
   logger?: LeaseLogger;
 }
@@ -272,15 +281,17 @@ export class EC2Provider implements Provider {
 
     // Leave no trace (spawn-ts#143): mark spawn active in the lifecycle lease
     // before the one create, after every refusal. The launch region, and the
-    // global scope when the instance runs on an IAM instance profile, a global
-    // resource the global teardown would otherwise be free to delete (Go marks
-    // global where it sets up the profile a launch uses). It never rejects; it
-    // waits (10 min at most, both scopes together) only while something blocks
-    // the mark, a teardown's lease above all.
+    // global scope when the instance runs on spawn's instance profile, which
+    // the global teardown would otherwise be free to delete (Go LaunchScopes).
+    // It waits (10 min at most, both scopes together) only while something
+    // blocks the mark, a teardown's lease above all. It rejects only when a
+    // teardown is running in a scope all through that wait (#150, Go
+    // ErrTeardownRunning): then RunInstances is not sent, as the teardown may
+    // delete what the instance would use. Any other failure lets it launch.
     await this.lease?.mark(
       { accountId: identity.accountId, partition: arnPartition(identity.userArn) },
       this.opts.region,
-      this.opts.iamInstanceProfile ? [this.opts.region, SCOPE_GLOBAL] : [this.opts.region],
+      launchScopes(this.opts.region, this.opts.iamInstanceProfile),
       signal,
     );
     signal?.throwIfAborted();

@@ -31,10 +31,12 @@ export {
 } from "./aws/ec2.js";
 export type { EC2ProviderOptions } from "./aws/ec2.js";
 // The shared-account lifecycle lease a real launch marks (#143): what an
-// identity needs on its table, for a caller building a policy.
+// identity needs on its table, for a caller building a policy, and the error a
+// launch rejects with while a teardown runs (#150).
 export {
   REQUIRED_ACTIONS as LIFECYCLE_LEASE_ACTIONS,
   TABLE_ARN_PATTERN as LIFECYCLE_LEASE_TABLE_ARN,
+  TeardownRunningError,
 } from "./aws/lifecyclemark.js";
 export type { LeaseLogger } from "./aws/lifecyclemark.js";
 

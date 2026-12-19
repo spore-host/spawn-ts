@@ -42,7 +42,7 @@ import {
 import { CONTROL_REGION, OWNER, TOOL } from "./lifecyclemark.js";
 
 /** The fixture this file holds spawn-ts to. Move it with scripts/gen-lifecycle-fixtures.sh. */
-const LIBS_FIXTURE = "lifecycle-markactive.libs-v0.57.0.json";
+const LIBS_FIXTURE = "lifecycle-markactive.libs-v0.60.0.json";
 
 interface Call {
   op: "TransactWriteItems" | "DescribeTable" | "CreateTable" | "DeleteItem" | "Sleep";

@@ -1,7 +1,8 @@
 // The creator half of spore.host's shared-account lifecycle lease: a port of
-// MarkActive from github.com/spore-host/libs/lifecycle at v0.57.0 (creator.go,
-// item.go, lifecycle.go, table.go). spore-host/spawn-ts#143, part of
-// leave-no-trace (spore-host/spore-host#752).
+// MarkActive from github.com/spore-host/libs/lifecycle at v0.60.0, the libs Go
+// spawn v0.179.0 builds with (creator.go, item.go, lifecycle.go, table.go,
+// none changed since v0.57.0, which it was first ported from).
+// spore-host/spawn-ts#143, part of leave-no-trace (spore-host/spore-host#752).
 //
 // Not to be confused with src/core/lifecycle.ts, the TTL/idle/cost engine. This
 // one is the lease that lets the TTL reaper's account-idle sweep tear down what
@@ -14,7 +15,7 @@
 // IdleSince, the reaper's Observe and Claim) must judge a spawn-ts mark exactly
 // as it judges a Go one, so every attribute name, type, expression and
 // timestamp format below is libs's own. src/aws/lifecycle.contract.test.ts
-// replays the requests libs v0.57.0 sends, rendered by
+// replays the requests libs v0.60.0 sends, rendered by
 // scripts/gen-lifecycle-fixtures.sh, and holds this file to them. Change the
 // requests here only by regenerating those fixtures from a libs release.
 //

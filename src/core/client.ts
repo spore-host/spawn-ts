@@ -654,9 +654,11 @@ export class SpawnClient {
 
   /**
    * Launch one instance. Rejects with a SpawnError (operation `"launch"`): code
-   * `LaunchRefused` for a launch refused before any AWS call, else the AWS code
-   * (`InsufficientInstanceCapacity`, `UnauthorizedOperation`, …) when AWS gave
-   * one. The message is unchanged from what it was before typing (#125).
+   * `LaunchRefused` for a launch refused before any AWS call, `TeardownRunning`
+   * when a teardown running in the account's lifecycle lease refused it before
+   * `RunInstances` (#150), else the AWS code (`InsufficientInstanceCapacity`,
+   * `UnauthorizedOperation`, …) when AWS gave one. The message is unchanged
+   * from what it was before typing (#125).
    *
    * `opts.signal` abandons the launch before anything is created: the call
    * rejects with code `Aborted`, including while it waits on the account's

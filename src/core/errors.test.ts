@@ -11,7 +11,8 @@ import {
 import { EC2Provider } from "../aws/ec2.js";
 import { SpawnClient, type SpawnEvent } from "./client.js";
 import { MockProvider } from "./mock.js";
-import { SpawnError, awsErrorCode, describeSpawnError, toSpawnError } from "./errors.js";
+import { TeardownRunningError } from "../aws/lifecyclemark.js";
+import { SpawnError, awsErrorCode, describeSpawnError, isAmbiguousLaunchError, toSpawnError } from "./errors.js";
 
 /** What an AWS SDK v3 client throws: `name` is the code, plus $fault/$metadata. */
 function awsError(code: string, message: string, status = 400): Error {
@@ -64,6 +65,16 @@ describe("awsErrorCode / toSpawnError", () => {
     expect(toSpawnError(new TypeError("Failed to fetch"), "list").code).toBe("NetworkError");
     expect(toSpawnError(new Error('stop needs an instance id (i-…), got "x"'), "stop").code).toBe("InvalidInstanceId");
     expect(toSpawnError(new Error("something else"), "stop")).toMatchObject({ code: "Unknown", aws: false });
+  });
+
+  it("codes a launch a running teardown refused TeardownRunning: definite, nothing was created (#150)", () => {
+    const refusal = new TeardownRunningError({ scope: "us-west-2", blocker: "lease", waitedMs: 600_000, owner: "spawn-ttl-reaper/us-east-1" });
+    const e = toSpawnError(refusal, "launch");
+    expect(e).toMatchObject({ code: "TeardownRunning", aws: false, operation: "launch", cause: refusal, message: refusal.message });
+    expect(isAmbiguousLaunchError(e)).toBe(false);
+    expect(describeSpawnError(e)).toBe(
+      "Couldn't launch: spore.host is tearing down spawn's idle resources in this account right now. Nothing was launched; try again once it has finished.",
+    );
   });
 
   it("never infers Aborted from an error's name", () => {
