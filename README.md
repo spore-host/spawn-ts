@@ -169,7 +169,7 @@ scripts/gen-go-fixtures.sh 0.164.0
 # The lifecycle lease's wire contract: every request libs's MarkActive sends
 # (src/aws/testdata/lifecycle-markactive.libs-v<L>.json), and Go spawn's
 # pkg/lifecyclemark constants and decisions (lifecyclemark.spawn-v<S>.json).
-scripts/gen-lifecycle-fixtures.sh 0.60.0 0.179.0
+scripts/gen-lifecycle-fixtures.sh 0.60.0 0.181.0
 ```
 
 When moving the lifecycle versions, update the fixture names in

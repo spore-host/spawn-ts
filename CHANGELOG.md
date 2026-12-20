@@ -18,6 +18,40 @@ version strings agree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Credentials AWS rejects outright stop the lease marks of their whole
+  partition, not one table** ([#153](https://github.com/spore-host/spawn-ts/issues/153),
+  the twin of spore-host/spawn#1682). A mark answered `ExpiredToken`,
+  `InvalidSignature`, `IncompleteSignature` or `MissingAuthenticationToken`
+  refused only that region's table, so the rest of the mark, and every later
+  launch by the provider, kept asking the partition's other tables with dead
+  credentials. Now no table of that partition is asked again by that provider,
+  and its one warning says to renew them rather than naming the lease policy,
+  as no permission fixes that. Another partition's tables are still asked, as
+  they never knew the credentials.
+  - `UnrecognizedClient` and `InvalidClientTokenId` still stop only the
+    region's table, as a refusal (`AccessDenied`) does: an opt-in region the
+    account hasn't enabled, a global-STS session token there, or another
+    partition's keys get them from one region while the rest know the
+    credentials. Their line now says the region doesn't know them.
+  - `InvalidSignature`, `IncompleteSignature` and `MissingAuthenticationToken`
+    were not refusals at all before, so a mark asked their table again at every
+    launch.
+- **The global scope's partition comes from the caller's ARN first**, then the
+  provider's region, then the launch's scopes, as Go spawn's
+  `globalReachable` (spore-host/spawn#1682). An `EC2Provider` whose
+  `identity.userArn` names another partition than its region now follows the
+  ARN.
+
+### Changed
+
+- **The lease follows Go spawn v0.181.0** (`src/aws/testdata/lifecyclemark.spawn-v0.181.0.json`,
+  regenerated with `scripts/gen-lifecycle-fixtures.sh 0.60.0 0.181.0`). The
+  fixture now also holds which errors reject the credentials and how far,
+  each region's partition, and which tables a failed mark stops: its own,
+  another of its partition, one of another partition.
+
 ## [0.10.0] — 2026-12-19
 
 ### Fixed
