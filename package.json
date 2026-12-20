@@ -1,6 +1,6 @@
 {
   "name": "@spore-host/spawn-ts",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "type": "module",
   "description": "Browser-native spawn: launch and self-terminate AWS EC2 instances, entirely from a web page.",
   "keywords": [

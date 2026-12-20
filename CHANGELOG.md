@@ -18,6 +18,8 @@ version strings agree.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-20
+
 ### Fixed
 
 - **Credentials AWS rejects outright stop the lease marks of their whole
@@ -1010,7 +1012,8 @@ First release as a **published library**. Documented retroactively (see 0.6.1).
 - **Tests** — lifecycle, client end-to-end, CLI, and live integration tests
   against a substrate emulator (auto-skip when unreachable).
 
-[Unreleased]: https://github.com/spore-host/spawn-ts/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/spore-host/spawn-ts/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/spore-host/spawn-ts/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/spore-host/spawn-ts/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/spore-host/spawn-ts/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/spore-host/spawn-ts/compare/v0.8.0...v0.8.1
