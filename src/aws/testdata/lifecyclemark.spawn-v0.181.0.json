@@ -41,6 +41,73 @@
   "callTimeoutMs": 5000,
   "cliOwner": "spawn-cli",
   "controlRegion": "us-east-1",
+  "credentialRejection": [
+    {
+      "code": "ExpiredTokenException",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "ExpiredToken",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "InvalidSignatureException",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "IncompleteSignatureException",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "IncompleteSignature",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "MissingAuthenticationTokenException",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "MissingAuthenticationToken",
+      "rejected": true,
+      "regionOnly": false
+    },
+    {
+      "code": "UnrecognizedClientException",
+      "rejected": true,
+      "regionOnly": true
+    },
+    {
+      "code": "UnrecognizedClient",
+      "rejected": true,
+      "regionOnly": true
+    },
+    {
+      "code": "InvalidClientTokenId",
+      "rejected": true,
+      "regionOnly": true
+    },
+    {
+      "code": "AccessDeniedException",
+      "rejected": false,
+      "regionOnly": false
+    },
+    {
+      "code": "ThrottlingException",
+      "rejected": false,
+      "regionOnly": false
+    },
+    {
+      "code": "ValidationException",
+      "rejected": false,
+      "regionOnly": false
+    }
+  ],
   "failures": [
     {
       "scope": "us-west-2",
@@ -62,7 +129,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -89,7 +164,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -115,7 +198,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -141,7 +232,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -167,7 +266,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -193,7 +300,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -219,7 +334,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -245,7 +368,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -272,7 +403,15 @@
         true,
         true
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -299,7 +438,15 @@
         true,
         true
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -311,6 +458,356 @@
       "error": {
         "code": "ExpiredTokenException",
         "message": "The security token included in the request is expired"
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "global",
+      "error": {
+        "code": "ExpiredTokenException",
+        "message": "The security token included in the request is expired"
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-gov-west-1",
+      "error": {
+        "code": "ExpiredTokenException",
+        "message": "The security token included in the request is expired"
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "us-gov-east-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-west-2",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "local",
+      "error": {
+        "code": "ExpiredTokenException",
+        "message": "The security token included in the request is expired"
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "localstack",
+      "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-west-2",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-west-2",
+      "error": {
+        "code": "InvalidSignatureException",
+        "message": "The request signature we calculated does not match the signature you provided."
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-west-2",
+      "error": {
+        "code": "IncompleteSignatureException",
+        "message": "Authorization header requires 'Signature' parameter."
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-west-2",
+      "error": {
+        "code": "MissingAuthenticationTokenException",
+        "message": "Request is missing Authentication Token"
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "ap-east-1",
+      "error": {
+        "code": "UnrecognizedClientException",
+        "message": "The security token included in the request is invalid."
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "global",
+      "error": {
+        "code": "UnrecognizedClientException",
+        "message": "The security token included in the request is invalid."
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-west-2",
+      "error": {
+        "code": "InvalidClientTokenId",
+        "message": "The security token included in the request is invalid."
+      },
+      "kind": "rejected",
+      "refuses": false,
+      "afterMs": [
+        0,
+        599999,
+        600000,
+        86400000
+      ],
+      "skipped": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "other": "eu-west-1",
+      "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "scope": "us-gov-west-1",
+      "error": {
+        "code": "AccessDeniedException",
+        "message": "denied"
       },
       "kind": "refusal",
       "refuses": false,
@@ -326,7 +823,15 @@
         true,
         true
       ],
+      "other": "us-gov-east-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-west-2",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -353,7 +858,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -380,7 +893,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -407,7 +928,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -434,7 +963,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -460,7 +997,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -486,7 +1031,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -512,7 +1065,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -538,7 +1099,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -564,7 +1133,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -590,7 +1167,15 @@
         false,
         false
       ],
+      "other": "eu-west-1",
       "otherSkipped": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "otherPartition": "us-gov-west-1",
+      "otherPartitionSkipped": [
         false,
         false,
         false,
@@ -624,7 +1209,7 @@
         "global"
       ],
       "arnPartition": "aws",
-      "reachable": false
+      "reachable": true
     },
     {
       "cfgRegion": "",
@@ -651,7 +1236,7 @@
         "global"
       ],
       "arnPartition": "aws-us-gov",
-      "reachable": true
+      "reachable": false
     },
     {
       "cfgRegion": "",
@@ -693,6 +1278,51 @@
       ],
       "arnPartition": "aws-cn",
       "reachable": false
+    },
+    {
+      "cfgRegion": "us-east-1",
+      "scopes": [
+        "us-gov-west-1",
+        "global"
+      ],
+      "arnPartition": "aws-us-gov",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "us-gov-west-1",
+      "scopes": [
+        "us-gov-west-1",
+        "global"
+      ],
+      "arnPartition": "aws",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "us-east-1",
+      "scopes": [
+        "us-gov-west-1",
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": true
+    },
+    {
+      "cfgRegion": "us-gov-west-1",
+      "scopes": [
+        "us-east-1",
+        "global"
+      ],
+      "arnPartition": "",
+      "reachable": false
+    },
+    {
+      "cfgRegion": "",
+      "scopes": [
+        "us-gov-west-1",
+        "global"
+      ],
+      "arnPartition": "aws",
+      "reachable": true
     }
   ],
   "globalReachable": [
@@ -827,6 +1457,21 @@
       "refusal": true
     },
     {
+      "code": "InvalidSignatureException",
+      "message": "The request signature we calculated does not match the signature you provided.",
+      "refusal": true
+    },
+    {
+      "code": "IncompleteSignatureException",
+      "message": "Authorization header requires 'Signature' parameter.",
+      "refusal": true
+    },
+    {
+      "code": "MissingAuthenticationTokenException",
+      "message": "Request is missing Authentication Token",
+      "refusal": true
+    },
+    {
       "code": "ThrottlingException",
       "message": "Rate exceeded",
       "refusal": false
@@ -954,6 +1599,120 @@
         "us-gov-west-1",
         "global"
       ]
+    }
+  ],
+  "partitionOf": [
+    {
+      "region": "us-east-1",
+      "partition": "aws"
+    },
+    {
+      "region": "us-west-2",
+      "partition": "aws"
+    },
+    {
+      "region": "eu-west-1",
+      "partition": "aws"
+    },
+    {
+      "region": "eu-central-2",
+      "partition": "aws"
+    },
+    {
+      "region": "ap-southeast-5",
+      "partition": "aws"
+    },
+    {
+      "region": "ap-northeast-3",
+      "partition": "aws"
+    },
+    {
+      "region": "sa-east-1",
+      "partition": "aws"
+    },
+    {
+      "region": "ca-west-1",
+      "partition": "aws"
+    },
+    {
+      "region": "me-central-1",
+      "partition": "aws"
+    },
+    {
+      "region": "af-south-1",
+      "partition": "aws"
+    },
+    {
+      "region": "il-central-1",
+      "partition": "aws"
+    },
+    {
+      "region": "mx-central-1",
+      "partition": "aws"
+    },
+    {
+      "region": "us-gov-west-1",
+      "partition": "aws-us-gov"
+    },
+    {
+      "region": "us-gov-east-1",
+      "partition": "aws-us-gov"
+    },
+    {
+      "region": "cn-north-1",
+      "partition": "aws-cn"
+    },
+    {
+      "region": "cn-northwest-1",
+      "partition": "aws-cn"
+    },
+    {
+      "region": "us-iso-east-1",
+      "partition": "aws-iso"
+    },
+    {
+      "region": "us-isob-east-1",
+      "partition": "aws-iso-b"
+    },
+    {
+      "region": "eusc-de-east-1",
+      "partition": "aws-eusc"
+    },
+    {
+      "region": "",
+      "partition": ""
+    },
+    {
+      "region": "local",
+      "partition": ""
+    },
+    {
+      "region": "us-east-1a",
+      "partition": ""
+    },
+    {
+      "region": "US-EAST-1",
+      "partition": ""
+    },
+    {
+      "region": "us-east-",
+      "partition": ""
+    },
+    {
+      "region": "ap-east-1",
+      "partition": "aws"
+    },
+    {
+      "region": "us-iso-west-1",
+      "partition": "aws-iso"
+    },
+    {
+      "region": "us-isof-south-1",
+      "partition": "aws-iso-f"
+    },
+    {
+      "region": "eu-isoe-west-1",
+      "partition": "aws-iso-e"
     }
   ],
   "requiredActions": [

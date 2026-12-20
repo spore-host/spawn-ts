@@ -34,12 +34,18 @@ func SpawnTSIsRefusalPlain(message string) bool { return isRefusal(errors.New(me
 
 func SpawnTSTableRegion(scope string) string { return tableRegion(scope) }
 
+func SpawnTSPartitionOf(region string) string { return partitionOf(region) }
+
 // SpawnTSFailure is what a fresh marker makes of err, MarkActive's error in a
 // mark of scope whose context is still live: the kind fail logs it as
 // (failureKind, after unreachable), whether fail returns the error the
-// caller must refuse its create with, and whether scope's table, and another
-// region's, is skipped (isSkipped) at each of afterMs past the failure.
-func SpawnTSFailure(scope string, err error, afterMs []int64) (kind string, refuses bool, skipped, otherSkipped []bool) {
+// caller must refuse its create with, and whether scope's table, other's (a
+// region of the same partition) and otherPartition's (a region of another
+// partition) are skipped (isSkipped) at each of afterMs past the failure,
+// for the same credentials. spawn-ts keeps one marker per set of
+// credentials, so who is one fixed access key here.
+func SpawnTSFailure(scope string, err error, afterMs []int64, other, otherPartition string) (kind string, refuses bool, skipped, otherSkipped, otherPartitionSkipped []bool) {
+	const who = "AKIASPAWNTSFIXTURE"
 	t0 := time.Date(2026, 12, 5, 17, 0, 0, 0, time.UTC)
 	clock := t0
 	m := newMarker()
@@ -47,15 +53,12 @@ func SpawnTSFailure(scope string, err error, afterMs []int64) (kind string, refu
 	m.now = func() time.Time { return clock }
 	err = unreachable(context.Background(), err)
 	kind = failureKind(err)
-	refuses = m.fail(scope, err) != nil
-	other := "eu-west-1"
-	if tableRegion(scope) == other {
-		other = "us-west-2"
-	}
+	refuses = m.fail(who, scope, err) != nil
 	for _, ms := range afterMs {
 		clock = t0.Add(time.Duration(ms) * time.Millisecond)
-		skipped = append(skipped, m.isSkipped(tableRegion(scope)))
-		otherSkipped = append(otherSkipped, m.isSkipped(other))
+		skipped = append(skipped, m.isSkipped(who, tableRegion(scope)))
+		otherSkipped = append(otherSkipped, m.isSkipped(who, other))
+		otherPartitionSkipped = append(otherPartitionSkipped, m.isSkipped(who, otherPartition))
 	}
-	return kind, refuses, skipped, otherSkipped
+	return kind, refuses, skipped, otherSkipped, otherPartitionSkipped
 }

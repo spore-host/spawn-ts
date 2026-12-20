@@ -67,7 +67,8 @@ tool; the GUI and terminal are two consumers of that library.
   `pkg/lifecyclemark`: which scopes a launch marks, the infra-account and
   partition skips, a running teardown's refusal of the launch
   (`TeardownRunningError`), the 5 s bound on each table call, refused and
-  unreachable tables skipped, one log line for any other failure. It imports
+  unreachable tables skipped, a partition skipped whose tables rejected the
+  credentials outright, one log line for any other failure. It imports
   `@aws-sdk/client-dynamodb` lazily, on the first real launch. See
   [api.md](api.md#the-lifecycle-lease-143).
 

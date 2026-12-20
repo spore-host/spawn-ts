@@ -2,9 +2,10 @@
 // (src/aws/testdata/lifecyclemark.spawn-v*.json, rendered by
 // scripts/gen-lifecycle-fixtures.sh), and its behaviour: a running teardown
 // refuses the launch (#150), anything else is one log line and the launch goes
-// on, refusals tracked per table, an unreachable table skipped for a window,
-// the infra account and other partitions skipped, concurrent marks shared, an
-// abort honoured.
+// on, refusals tracked per table, credentials rejected outright tracked per
+// partition (#153), an unreachable table skipped for a window, the infra
+// account and other partitions skipped, concurrent marks shared, an abort
+// honoured.
 
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -29,18 +30,20 @@ import {
   WAIT_NOTICE_MS,
   arnPartition,
   asUnreachable,
+  credentialRejection,
   failureKind,
   globalReachable,
   globalReachableFor,
   isRefusal,
   launchScopes,
+  partitionOf,
   tableRegion,
   usesSpawnIAM,
   type LeaseClientFactory,
 } from "./lifecyclemark.js";
 
 /** The fixtures this file holds spawn-ts to. Move them with scripts/gen-lifecycle-fixtures.sh. */
-const SPAWN_FIXTURE = "lifecyclemark.spawn-v0.179.0.json";
+const SPAWN_FIXTURE = "lifecyclemark.spawn-v0.181.0.json";
 const LIBS_FIXTURE = "lifecycle-markactive.libs-v0.60.0.json";
 
 const spawn = JSON.parse(readFileSync(new URL(`./testdata/${SPAWN_FIXTURE}`, import.meta.url), "utf8"));
@@ -61,6 +64,22 @@ function liveLease(): Error {
   const cancel = s.calls[0].error;
   expect(cancel.CancellationReasons[1].Item.lease.M.owner.S).toBe("spawn-ttl-reaper/us-east-1");
   return new TransactionCanceledException({ message: cancel.message, $metadata: {}, CancellationReasons: cancel.CancellationReasons });
+}
+
+/**
+ * A fresh marker after one failed mark of scope with err, as Go's in-package
+ * fixture helper (SpawnTSFailure) makes one of Go's marker: whether its fail
+ * refused the launch, and whether a region's table is then skipped ms after
+ * the failure. fail and skipped are the marker's own, private.
+ */
+function failedOnce(scope: string, err: unknown) {
+  const t0 = Date.UTC(2026, 11, 5, 17, 0, 0);
+  const m = new LifecycleMarker({ factory: () => undefined, now: () => t0 }) as unknown as {
+    fail(scope: string, err: unknown, sleptMs: number): TeardownRunningError | undefined;
+    skipped(region: string, now: number): boolean;
+  };
+  const refuses = m.fail(scope, err, 0) !== undefined;
+  return { refuses, skipped: (region: string, ms: number) => m.skipped(region, t0 + ms) };
 }
 
 describe(`spawn-ts's lease caller against Go spawn (${SPAWN_FIXTURE})`, () => {
@@ -137,10 +156,25 @@ describe(`spawn-ts's lease caller against Go spawn (${SPAWN_FIXTURE})`, () => {
         const effect = FAILURE_EFFECTS[kind];
         const skipped = r.afterMs.map((ms: number) => ms < effect.skipMs);
         expect([r.error, String(err), kind, effect.refuses, skipped]).toStrictEqual([r.error, String(err), r.kind, r.refuses, r.skipped]);
-        // A failure skips its own table only.
-        expect(r.otherSkipped.every((x: boolean) => !x)).toBe(true);
+        // What the marker's own fail then skips: the table, another of its
+        // partition (an outright rejection of the credentials), and one of
+        // another partition (never).
+        const f = failedOnce(r.scope, err);
+        const at = (region: string) => r.afterMs.map((ms: number) => f.skipped(region, ms));
+        expect([r.error, String(err), f.refuses, at(tableRegion(r.scope)), at(r.other), at(r.otherPartition)]).toStrictEqual([
+          r.error,
+          String(err),
+          r.refuses,
+          r.skipped,
+          r.otherSkipped,
+          r.otherPartitionSkipped,
+        ]);
       }
     }
+    // The vectors hold both reaches: a rejection that stops its partition,
+    // and none that stops another partition.
+    expect(spawn.failures.some((r: { otherSkipped: boolean[] }) => r.otherSkipped.every(Boolean))).toBe(true);
+    expect(spawn.failures.every((r: { otherPartitionSkipped: boolean[] }) => !r.otherPartitionSkipped.some(Boolean))).toBe(true);
     // A TypeError that is a bug, not a fetch, is not the table being
     // unreachable, and nor is a failure outside a table call (a lazy chunk).
     expect(failureKind(new LifecycleError("x", asUnreachable(new TypeError("Cannot read properties of undefined (reading 'fetch')"))))).toBe(
@@ -168,6 +202,18 @@ describe(`spawn-ts's lease caller against Go spawn (${SPAWN_FIXTURE})`, () => {
       const err = r.code ? awsError(r.code, r.message) : new Error(r.message);
       expect([r, isRefusal(err)]).toStrictEqual([r, r.refusal]);
     }
+  });
+
+  it("agrees on which errors reject the credentials, and how far (CredentialsRejected)", () => {
+    expect(spawn.credentialRejection.length).toBeGreaterThan(0);
+    for (const r of spawn.credentialRejection) {
+      const c = credentialRejection(new LifecycleError("lifecycle: mark tool#spawn#us-west-2 active", awsError(r.code)));
+      expect([r, c !== undefined, c !== undefined && !c.partitionWide]).toStrictEqual([r, r.rejected, r.regionOnly]);
+    }
+  });
+
+  it("puts each region in Go's partition (partitionOf)", () => {
+    for (const r of spawn.partitionOf) expect([r.region, partitionOf(r.region)]).toStrictEqual([r.region, r.partition]);
   });
 
   it("finds a refusal wrapped as a cause", () => {
@@ -285,6 +331,103 @@ describe("LifecycleMarker.mark", () => {
     expect(line).toMatch(/could not mark spawn active in the global scope \(us-east-1\).*denied by an SCP.*the launch goes on/);
     for (const a of REQUIRED_ACTIONS) expect(line).toContain(a);
     expect(line).toContain(TABLE_ARN_PATTERN);
+  });
+
+  for (const code of [
+    "ExpiredTokenException",
+    "ExpiredToken",
+    "InvalidSignatureException",
+    "IncompleteSignatureException",
+    "MissingAuthenticationTokenException",
+  ]) {
+    it(`credentials AWS rejects outright (${code}) stop the rest of their partition, not another partition (#153)`, async () => {
+      const w = world((region) => (partitionOf(region) === "aws" ? awsError(code, "rejected") : undefined));
+      // The first aws table rejects them: the rest of that mark, and every
+      // later one in the partition, asks no other aws table.
+      for (const scopes of [["eu-west-1", SCOPE_GLOBAL], ["eu-west-2"], ["ap-south-1", SCOPE_GLOBAL]]) {
+        await expect(w.marker.mark(dev, scopes[0], scopes)).resolves.toBeUndefined();
+      }
+      // For the provider's life, not a window.
+      w.advance(UNREACHABLE_FOR_MS + CACHE_FOR_MS);
+      await w.marker.mark(dev, "us-west-2", both);
+      // Another partition's tables never knew them, and are still asked.
+      await w.marker.mark(dev, "us-gov-west-1", ["us-gov-west-1"]);
+      expect(w.calls).toStrictEqual([
+        { region: "eu-west-1", key: "tool#spawn#eu-west-1" },
+        { region: "us-gov-west-1", key: "tool#spawn#us-gov-west-1" },
+      ]);
+      const warns = w.logger.warn.mock.calls.map(([m]) => m as string);
+      expect(warns).toHaveLength(1);
+      expect(warns[0]).toMatch(
+        new RegExp(`^lifecyclemark: could not mark spawn active in eu-west-1: AWS rejected these credentials \\(${code}\\): .*any table in the aws partition`),
+      );
+      expect(warns[0]).not.toContain(USER_POLICY);
+    });
+  }
+
+  for (const code of ["UnrecognizedClientException", "InvalidClientTokenId"]) {
+    it(`a region that does not know the credentials (${code}) stops only its own table (#153)`, async () => {
+      // An opt-in region the account has not enabled, or a global-STS session
+      // token there: us-west-2 and the global scope still know them.
+      const w = world((region) => (region === "ap-east-1" ? awsError(code, "The security token included in the request is invalid.") : undefined));
+      await expect(w.marker.mark(dev, "ap-east-1", ["ap-east-1", "us-west-2", SCOPE_GLOBAL])).resolves.toBeUndefined();
+      expect(w.calls).toStrictEqual([
+        { region: "ap-east-1", key: "tool#spawn#ap-east-1" },
+        { region: "us-west-2", key: "tool#spawn#us-west-2" },
+        { region: "us-east-1", key: "tool#spawn#global" },
+      ]);
+      // ap-east-1 is not asked again; another region still is.
+      await w.marker.mark(dev, "ap-east-1", ["ap-east-1", "eu-west-1"]);
+      expect(w.calls.map((c) => c.region)).toStrictEqual(["ap-east-1", "us-west-2", "us-east-1", "eu-west-1"]);
+      const warns = w.logger.warn.mock.calls.map(([m]) => m as string);
+      expect(warns).toHaveLength(1);
+      expect(warns[0]).toMatch(
+        /^lifecyclemark: could not mark spawn active in ap-east-1: the region does not know these credentials .*an opt-in region.*other regions are still marked/,
+      );
+      expect(warns[0]).not.toMatch(/any table in the|AWS rejected/);
+      expect(warns[0]).not.toContain(USER_POLICY);
+    });
+  }
+
+  it("a rejection by the global table stops only its own partition: us-east-1 not knowing GovCloud keys leaves GovCloud marked", async () => {
+    for (const [code, awsToo] of [
+      ["UnrecognizedClientException", false],
+      ["ExpiredTokenException", true],
+    ] as const) {
+      const w = world((region) => (region === CONTROL_REGION ? awsError(code) : undefined));
+      // The partition unknown, so the global scope is tried, once.
+      const unknown = { accountId: "123456789012", partition: "" };
+      await w.marker.mark(unknown, "", [SCOPE_GLOBAL]);
+      await w.marker.mark(unknown, "", [SCOPE_GLOBAL]);
+      await w.marker.mark(unknown, "", ["us-gov-west-1"]);
+      await w.marker.mark(unknown, "", ["eu-west-1"]);
+      expect([code, w.calls.map((c) => c.region)]).toStrictEqual([
+        code,
+        awsToo ? ["us-east-1", "us-gov-west-1"] : ["us-east-1", "us-gov-west-1", "eu-west-1"],
+      ]);
+    }
+  });
+
+  it("reads the partition from the caller's ARN first, then the region, then the scopes (#153)", async () => {
+    // The ARN is the credentials' own; a region says where a call is signed.
+    expect(globalReachableFor("us-east-1", ["us-gov-west-1", SCOPE_GLOBAL], "aws-us-gov")).toBe(false);
+    expect(globalReachableFor("us-gov-west-1", ["us-gov-west-1", SCOPE_GLOBAL], "aws")).toBe(true);
+    expect(globalReachableFor("", ["us-gov-west-1", SCOPE_GLOBAL], "aws")).toBe(true);
+    // No ARN: the region, before the scopes.
+    expect(globalReachableFor("us-east-1", ["us-gov-west-1", SCOPE_GLOBAL], "")).toBe(true);
+    expect(globalReachableFor("us-gov-west-1", ["us-east-1", SCOPE_GLOBAL], "")).toBe(false);
+    // Neither: the first regional scope; with none, it is tried.
+    expect(globalReachableFor("", [SCOPE_GLOBAL, "cn-north-1"], "")).toBe(false);
+    expect(globalReachableFor("", [SCOPE_GLOBAL], "")).toBe(true);
+    // And so a mark: GovCloud credentials with a us-east-1 region don't send
+    // the global mark to us-east-1, and aws credentials with a GovCloud
+    // region do.
+    const gov = world(() => undefined);
+    await gov.marker.mark({ accountId: "123456789012", partition: "aws-us-gov" }, "us-east-1", ["us-gov-west-1", SCOPE_GLOBAL]);
+    expect(gov.calls.map((c) => c.key)).toStrictEqual(["tool#spawn#us-gov-west-1"]);
+    const commercial = world(() => undefined);
+    await commercial.marker.mark(dev, "us-gov-west-1", ["us-west-2", SCOPE_GLOBAL]);
+    expect(commercial.calls.map((c) => c.key)).toStrictEqual(["tool#spawn#us-west-2", "tool#spawn#global"]);
   });
 
   it("skips global after a refusal of its table in the same mark (us-east-1 holds both)", async () => {

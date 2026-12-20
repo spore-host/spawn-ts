@@ -11,13 +11,15 @@
 #       Go spawn's pkg/lifecyclemark at v<S>: RequiredActions, the control
 #       region, the infra account, the call bound and unreachable window, and
 #       its decisions as vectors (which scopes reach the global table, which
-#       errors are refusals, which scopes a launch marks, and what each kind of
-#       failed mark does: whether it refuses the create, how long its table is
-#       skipped) (scripts/lifecycle-fixtures/spawn/).
+#       errors are refusals, which reject the credentials and how far, each
+#       region's partition, which scopes a launch marks, and what each kind of
+#       failed mark does: whether it refuses the create, how long its table,
+#       another of its partition and one of another partition are skipped)
+#       (scripts/lifecycle-fixtures/spawn/).
 #       src/aws/lifecyclemark.test.ts holds src/aws/lifecyclemark.ts to them.
 #
 # Usage: scripts/gen-lifecycle-fixtures.sh <libs version> <spawn version>
-#        scripts/gen-lifecycle-fixtures.sh 0.60.0 0.179.0
+#        scripts/gen-lifecycle-fixtures.sh 0.60.0 0.181.0
 #
 # Needs a Go toolchain and network access to the Go module proxy (no AWS). Both
 # modules come from the module proxy, checked against the sum database, so the
@@ -32,8 +34,8 @@
 # must follow before the test passes again.
 set -euo pipefail
 
-L="${1:?usage: $0 <libs version, e.g. 0.60.0> <spawn version, e.g. 0.179.0>}"
-S="${2:?usage: $0 <libs version, e.g. 0.60.0> <spawn version, e.g. 0.179.0>}"
+L="${1:?usage: $0 <libs version, e.g. 0.60.0> <spawn version, e.g. 0.181.0>}"
+S="${2:?usage: $0 <libs version, e.g. 0.60.0> <spawn version, e.g. 0.181.0>}"
 L="${L#v}"
 S="${S#v}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

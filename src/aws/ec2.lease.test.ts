@@ -347,7 +347,9 @@ describe("EC2Provider.launch and the lifecycle lease", () => {
     );
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const out = ["log", "info", "debug"].map((m) => vi.spyOn(console, m as "log").mockImplementation(() => undefined));
-    await provider({ region: "us-gov-west-1" }).launch({ ...spec, region: "us-gov-west-1" }, Date.now());
+    // GovCloud credentials: the partition is read from their ARN (#153).
+    const gov = { accountId: "123456789012", userArn: "arn:aws-us-gov:sts::123456789012:assumed-role/r/s" };
+    await provider({ region: "us-gov-west-1", identity: gov }).launch({ ...spec, region: "us-gov-west-1" }, Date.now());
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/could not mark spawn active in us-gov-west-1/);
     // The global skip outside the aws partition is a debug line: dropped.

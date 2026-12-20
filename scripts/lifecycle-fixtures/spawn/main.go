@@ -2,7 +2,9 @@
 // ports from Go spawn's pkg/lifecyclemark, at the spawn version
 // scripts/gen-lifecycle-fixtures.sh pins: the constants, and the decisions as
 // vectors (which scopes reach the control region's table, which errors are a
-// refusal, which scopes a launch marks, what each kind of failed mark does).
+// refusal, which a rejection of the credentials and how far it reaches, each
+// region's partition, which scopes a launch marks, what each kind of failed
+// mark does).
 // src/aws/lifecyclemark.test.ts holds the port to them.
 //
 // Usage: go run ./internal/spawntsleasefixtures <out.json>
@@ -60,6 +62,13 @@ func main() {
 		{CfgRegion: "", Scopes: []string{"global"}, ArnPartition: "aws-cn"},
 		{CfgRegion: "", Scopes: []string{"global"}},
 		{CfgRegion: "", Scopes: []string{"", "global"}, ArnPartition: "aws-cn"},
+		// The order (spawn#1682): the ARN's partition, then the config's
+		// region, then the scopes.
+		{CfgRegion: "us-east-1", Scopes: []string{"us-gov-west-1", "global"}, ArnPartition: "aws-us-gov"},
+		{CfgRegion: "us-gov-west-1", Scopes: []string{"us-gov-west-1", "global"}, ArnPartition: "aws"},
+		{CfgRegion: "us-east-1", Scopes: []string{"us-gov-west-1", "global"}},
+		{CfgRegion: "us-gov-west-1", Scopes: []string{"us-east-1", "global"}},
+		{CfgRegion: "", Scopes: []string{"us-gov-west-1", "global"}, ArnPartition: "aws"},
 	} {
 		c.Reachable = lifecyclemark.SpawnTSGlobalReachableFor(c.CfgRegion, c.Scopes, c.ArnPartition)
 		reachFor = append(reachFor, c)
@@ -97,6 +106,9 @@ func main() {
 		{Code: "InvalidClientTokenId", Message: "bad token"},
 		{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"},
 		{Code: "ExpiredToken", Message: "expired"},
+		{Code: "InvalidSignatureException", Message: "The request signature we calculated does not match the signature you provided."},
+		{Code: "IncompleteSignatureException", Message: "Authorization header requires 'Signature' parameter."},
+		{Code: "MissingAuthenticationTokenException", Message: "Request is missing Authentication Token"},
 		{Code: "ThrottlingException", Message: "Rate exceeded"},
 		{Code: "ProvisionedThroughputExceededException", Message: "slow down"},
 		{Code: "ValidationException", Message: "not authorized (in a message only)"},
@@ -114,6 +126,32 @@ func main() {
 			c.Refusal = lifecyclemark.SpawnTSIsRefusalPlain(c.Message)
 		}
 		refusals = append(refusals, c)
+	}
+
+	// Which credential errors are rejections, and of what reach
+	// (CredentialsRejected: regionOnly is a region's own, else the partition's).
+	type rejectionRow struct {
+		Code       string `json:"code"`
+		Rejected   bool   `json:"rejected"`
+		RegionOnly bool   `json:"regionOnly"`
+	}
+	var rejections []rejectionRow
+	for _, c := range []string{
+		"ExpiredTokenException", "ExpiredToken", "InvalidSignatureException", "IncompleteSignatureException", "IncompleteSignature",
+		"MissingAuthenticationTokenException", "MissingAuthenticationToken", "UnrecognizedClientException", "UnrecognizedClient",
+		"InvalidClientTokenId", "AccessDeniedException", "ThrottlingException", "ValidationException",
+	} {
+		rejected, regionOnly := lifecyclemark.CredentialsRejected(fmt.Errorf("wrapped: %w", &smithy.GenericAPIError{Code: c, Message: c}))
+		rejections = append(rejections, rejectionRow{c, rejected, regionOnly})
+	}
+
+	type partitionRow struct {
+		Region    string `json:"region"`
+		Partition string `json:"partition"`
+	}
+	var partitionsOf []partitionRow
+	for _, r := range append(append([]string{}, regions...), "ap-east-1", "us-iso-west-1", "us-isof-south-1", "eu-isoe-west-1") {
+		partitionsOf = append(partitionsOf, partitionRow{r, lifecyclemark.SpawnTSPartitionOf(r)})
 	}
 
 	type tableRow struct {
@@ -164,14 +202,36 @@ func main() {
 		Net     string `json:"net,omitempty"`
 		Message string `json:"message,omitempty"`
 	}
+	// other is a region of the scope's table's partition, otherPartition one
+	// of another partition: whether the failure stops their tables too.
 	type failRow struct {
-		Scope        string  `json:"scope"`
-		Error        failErr `json:"error"`
-		Kind         string  `json:"kind"`
-		Refuses      bool    `json:"refuses"`
-		AfterMs      []int64 `json:"afterMs"`
-		Skipped      []bool  `json:"skipped"`
-		OtherSkipped []bool  `json:"otherSkipped"`
+		Scope                 string  `json:"scope"`
+		Error                 failErr `json:"error"`
+		Kind                  string  `json:"kind"`
+		Refuses               bool    `json:"refuses"`
+		AfterMs               []int64 `json:"afterMs"`
+		Skipped               []bool  `json:"skipped"`
+		Other                 string  `json:"other"`
+		OtherSkipped          []bool  `json:"otherSkipped"`
+		OtherPartition        string  `json:"otherPartition"`
+		OtherPartitionSkipped []bool  `json:"otherPartitionSkipped"`
+	}
+	others := func(scope string) (other, otherPartition string) {
+		r := lifecyclemark.SpawnTSTableRegion(scope)
+		switch lifecyclemark.SpawnTSPartitionOf(r) {
+		case "aws-us-gov":
+			if r == "us-gov-east-1" {
+				return "us-gov-west-1", "us-west-2"
+			}
+			return "us-gov-east-1", "us-west-2"
+		case "":
+			// A name no partition's pattern matches: another such name.
+			return "localstack", "us-west-2"
+		}
+		if r == "eu-west-1" {
+			return "us-west-2", "us-gov-west-1"
+		}
+		return "eu-west-1", "us-gov-west-1"
 	}
 	unreachableFor := lifecyclemark.SpawnTSUnreachableFor().Milliseconds()
 	afterMs := []int64{0, unreachableFor - 1, unreachableFor, 24 * time.Hour.Milliseconds()}
@@ -214,6 +274,18 @@ func main() {
 		{Scope: "us-west-2", Error: failErr{Code: "AccessDeniedException", Message: "User: x is not authorized to perform: dynamodb:UpdateItem"}},
 		{Scope: "global", Error: failErr{Code: "AccessDeniedException", Message: "denied by an SCP"}},
 		{Scope: "us-west-2", Error: failErr{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"}},
+		// Credential rejections (spawn#1682): an outright one stops its
+		// partition's tables; a region's own, and a refusal, that table's.
+		{Scope: "global", Error: failErr{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"}},
+		{Scope: "us-gov-west-1", Error: failErr{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"}},
+		{Scope: "local", Error: failErr{Code: "ExpiredTokenException", Message: "The security token included in the request is expired"}},
+		{Scope: "us-west-2", Error: failErr{Code: "InvalidSignatureException", Message: "The request signature we calculated does not match the signature you provided."}},
+		{Scope: "us-west-2", Error: failErr{Code: "IncompleteSignatureException", Message: "Authorization header requires 'Signature' parameter."}},
+		{Scope: "us-west-2", Error: failErr{Code: "MissingAuthenticationTokenException", Message: "Request is missing Authentication Token"}},
+		{Scope: "ap-east-1", Error: failErr{Code: "UnrecognizedClientException", Message: "The security token included in the request is invalid."}},
+		{Scope: "global", Error: failErr{Code: "UnrecognizedClientException", Message: "The security token included in the request is invalid."}},
+		{Scope: "us-west-2", Error: failErr{Code: "InvalidClientTokenId", Message: "The security token included in the request is invalid."}},
+		{Scope: "us-gov-west-1", Error: failErr{Code: "AccessDeniedException", Message: "denied"}},
 		{Scope: "us-west-2", Error: failErr{Code: "ThrottlingException", Message: "Rate exceeded"}},
 		{Scope: "us-west-2", Error: failErr{Code: "ProvisionedThroughputExceededException", Message: "slow down"}},
 		{Scope: "us-west-2", Error: failErr{Code: "InternalServerError", Message: "try again"}},
@@ -226,7 +298,9 @@ func main() {
 		{Scope: "us-west-2", Error: failErr{Message: "lifecycle: spore-host-lifecycle in us-west-2 is \"ARCHIVED\""}},
 	} {
 		c.AfterMs = afterMs
-		c.Kind, c.Refuses, c.Skipped, c.OtherSkipped = lifecyclemark.SpawnTSFailure(c.Scope, build(c.Scope, c.Error), afterMs)
+		c.Other, c.OtherPartition = others(c.Scope)
+		c.Kind, c.Refuses, c.Skipped, c.OtherSkipped, c.OtherPartitionSkipped =
+			lifecyclemark.SpawnTSFailure(c.Scope, build(c.Scope, c.Error), afterMs, c.Other, c.OtherPartition)
 		failures = append(failures, c)
 	}
 
@@ -249,6 +323,8 @@ func main() {
 		"globalReachFor":         reachFor,
 		"arnPartition":           arns,
 		"isRefusal":              refusals,
+		"credentialRejection":    rejections,
+		"partitionOf":            partitionsOf,
 		"tableRegion":            tables,
 		"cliOwner":               lifecyclemark.Owner,
 	}

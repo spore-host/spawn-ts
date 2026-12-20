@@ -1,6 +1,6 @@
 // spawn-ts's creator half of the shared-account lifecycle lease: a port of Go
-// spawn's pkg/lifecyclemark (spawn v0.179.0) over src/aws/lifecycle.ts (libs
-// lifecycle's MarkActive). spore-host/spawn-ts#143 and #150, part of
+// spawn's pkg/lifecyclemark (spawn v0.181.0) over src/aws/lifecycle.ts (libs
+// lifecycle's MarkActive). spore-host/spawn-ts#143, #150 and #153, part of
 // leave-no-trace (spore-host/spore-host#752).
 //
 // Every spawn-ts path that creates something an idle teardown could later
@@ -34,7 +34,14 @@
 // logger, once per kind of failure and table region per marker (one marker per
 // EC2Provider: its credentials are fixed). A table the identity was refused is
 // not asked about again by that marker; a refusal of one table (an SCP that
-// denies us-east-1, say) does not stop the marks in another. Each call to a
+// denies us-east-1, say) does not stop the marks in another. Credentials AWS
+// rejects outright (expired, or a request not signed as their key signs:
+// PARTITION_WIDE_REJECTIONS) are not asked about again at any table of that
+// partition, which would reject them as well, and still are at another
+// partition's, which never knew them (spawn#1682). Credentials one region does
+// not know (REGION_REJECTIONS: an opt-in region the account has not enabled, a
+// global-STS session token in an opt-in region, another partition's keys) are
+// refused by that table alone, as a refusal is. Each call to a
 // table is bounded at 5 s (Go callTimeout), and a table that could not be
 // reached in it, or at all (a DNS or connection failure), is not asked about
 // again for 10 minutes (Go unreachableFor, spawn#1743). Unlike a refusal, that
@@ -49,7 +56,9 @@
 // teardown runs there, and a mark would only leave a lifecycle table beside the
 // live service. Outside the aws partition (GovCloud, China, ISO) the global
 // scope is not marked: its table is in us-east-1, which those credentials
-// cannot reach. Regional scopes are marked as anywhere else.
+// cannot reach. The partition is read from the caller's ARN first, as the
+// credentials' own (globalReachableFor). Regional scopes are marked as
+// anywhere else.
 //
 // The constants and decisions here are held to Go spawn's by
 // src/aws/testdata/lifecyclemark.spawn-v*.json (scripts/gen-lifecycle-fixtures.sh).
@@ -183,14 +192,39 @@ export function globalReachable(region: string): boolean {
 
 /**
  * For one mark, whether the global scope's table can be reached (Go
- * globalReachable): from cfgRegion when it is set, else from the mark's
- * regional scopes, else from the caller's ARN partition, else it is tried.
+ * globalReachable, spawn#1682): from the caller's ARN partition when it is
+ * known, else from cfgRegion when it is set, else from the mark's regional
+ * scopes, else it is tried. The ARN comes first because it is the
+ * credentials' own; a region says only where a call is signed for.
  */
 export function globalReachableFor(cfgRegion: string, scopes: readonly string[], arnPartition: string): boolean {
+  if (arnPartition !== "") return arnPartition === "aws";
   if (cfgRegion !== "") return globalReachable(cfgRegion);
   for (const s of scopes) if (s !== "" && s !== SCOPE_GLOBAL) return globalReachable(s);
-  if (arnPartition !== "") return arnPartition === "aws";
   return true;
+}
+
+/**
+ * The partitions' region patterns, as the SDK's endpoint rules give them (Go
+ * partitions): AWS_PARTITION_REGION, and the rest.
+ */
+const PARTITIONS: readonly { id: string; region: RegExp }[] = [
+  { id: "aws", region: AWS_PARTITION_REGION },
+  { id: "aws-cn", region: /^cn-\w+-\d+$/ },
+  { id: "aws-eusc", region: /^eusc-(de)-\w+-\d+$/ },
+  { id: "aws-iso", region: /^us-iso-\w+-\d+$/ },
+  { id: "aws-iso-b", region: /^us-isob-\w+-\d+$/ },
+  { id: "aws-iso-e", region: /^eu-isoe-\w+-\d+$/ },
+  { id: "aws-iso-f", region: /^us-isof-\w+-\d+$/ },
+  { id: "aws-us-gov", region: /^us-gov-\w+-\d+$/ },
+];
+
+/**
+ * The partition region is in, by its name ("aws-us-gov" for us-gov-west-1),
+ * or "" when its name matches no partition's pattern (Go partitionOf).
+ */
+export function partitionOf(region: string): string {
+  return PARTITIONS.find((p) => p.region.test(region))?.id ?? "";
 }
 
 /** The partition of an ARN ("aws-us-gov" in arn:aws-us-gov:sts::…), or "" when it is not one (Go arnPartition). */
@@ -204,19 +238,74 @@ export function tableRegion(scope: string): string {
   return scope === SCOPE_GLOBAL ? CONTROL_REGION : scope;
 }
 
-/**
- * Whether err means this identity may not use the table at all, rather than a
- * passing failure, so it is not asked again (Go isRefusal): an AWS error whose
- * code names a denial or bad credentials, or any other error whose message
- * says so.
- */
-export function isRefusal(err: unknown): boolean {
+/** The code of the first AWS error among err and its causes (Go errors.As to a smithy.APIError), if any. */
+function apiErrorCode(err: unknown): string | undefined {
   for (let e: unknown = err, depth = 0; e && depth < 10; e = (e as { cause?: unknown }).cause, depth++) {
     const code = awsErrorCode(e);
-    if (code !== undefined) {
-      return ["AccessDenied", "UnrecognizedClient", "InvalidClientTokenId", "ExpiredToken"].some((c) => code.includes(c));
-    }
+    if (code !== undefined) return code;
   }
+  return undefined;
+}
+
+/**
+ * The error codes with which AWS rejects a request's credentials, rather than
+ * refusing the identity an action, that reach every table of the partition (Go
+ * partitionWideRejections, spawn#1682): the session has expired
+ * (ExpiredToken), or the request's signature is not one its key makes
+ * (InvalidSignature, IncompleteSignature) or is missing
+ * (MissingAuthenticationToken). Each is matched within the code, so the
+ * Exception-suffixed form DynamoDB answers with counts.
+ */
+export const PARTITION_WIDE_REJECTIONS: readonly string[] = [
+  "ExpiredToken",
+  "InvalidSignature",
+  "IncompleteSignature",
+  "MissingAuthenticationToken",
+];
+
+/**
+ * The credential rejections that say nothing of any region but the one that
+ * answers (Go regionRejections): the access key or session token is not known
+ * there (UnrecognizedClient, as DynamoDB says it; InvalidClientTokenId, as STS
+ * and the query APIs do). Keys that work in us-east-1 get it from an opt-in
+ * region the account has not enabled, a session token from the global STS
+ * endpoint gets it in an enabled opt-in region, and GovCloud keys get it from
+ * us-east-1. Taking one for the whole partition would leave the rest of that
+ * mark, and every later one, unfenced.
+ */
+export const REGION_REJECTIONS: readonly string[] = ["UnrecognizedClient", "InvalidClientTokenId"];
+
+/** A rejection of a request's credentials: its code, and whether it reaches every table of the partition. */
+export interface CredentialRejection {
+  code: string;
+  partitionWide: boolean;
+}
+
+/**
+ * The rejection of err's credentials, or undefined when err is no such
+ * rejection (Go credentialRejection): its code, and whether it reaches every
+ * table of the partition (PARTITION_WIDE_REJECTIONS) or only the answering
+ * region's (REGION_REJECTIONS). Judged by the first AWS error among err and
+ * its causes.
+ */
+export function credentialRejection(err: unknown): CredentialRejection | undefined {
+  const code = apiErrorCode(err);
+  if (code === undefined) return undefined;
+  if (PARTITION_WIDE_REJECTIONS.some((c) => code.includes(c))) return { code, partitionWide: true };
+  if (REGION_REJECTIONS.some((c) => code.includes(c))) return { code, partitionWide: false };
+  return undefined;
+}
+
+/**
+ * Whether err means this identity may not use the table at all, rather than a
+ * passing failure, so it is not asked again (Go isRefusal): a rejection of the
+ * credentials (credentialRejection), an AWS error whose code names a denial,
+ * or any other error whose message says so.
+ */
+export function isRefusal(err: unknown): boolean {
+  if (credentialRejection(err)) return true;
+  const code = apiErrorCode(err);
+  if (code !== undefined) return code.includes("AccessDenied");
   const s = err instanceof Error ? err.message : String(err);
   return s.includes("AccessDenied") || s.includes("not authorized");
 }
@@ -313,17 +402,21 @@ function isTeardownWait(err: unknown): boolean {
  * region, so a later failure of another kind (a refusal after a timeout, say)
  * is never silent.
  *
- * - refusal: this identity may not use the table (isRefusal).
+ * - rejected: AWS does not accept the credentials (credentialRejection): no
+ *   table of the partition is asked again after an outright rejection, and
+ *   no more than the one table after a region's own.
+ * - refusal: this identity may not use the table (isRefusal, and not rejected).
  * - unreachable: the table could not be reached in CALL_TIMEOUT_MS, or at all.
  * - teardown: a teardown held the scope's lease all through the wait.
  * - closing: a teardown was deleting the scope's table all through the wait.
  * - wait: the wait ran out on anything else (the table changing, contention).
  * - other: throttling, a 5xx, anything else.
  */
-export type FailureKind = "refusal" | "unreachable" | "teardown" | "closing" | "wait" | "other";
+export type FailureKind = "rejected" | "refusal" | "unreachable" | "teardown" | "closing" | "wait" | "other";
 
 /** The kind of a failed mark, by its error (Go failureKind). */
 export function failureKind(err: unknown): FailureKind {
+  if (credentialRejection(err)) return "rejected";
   if (isRefusal(err)) return "refusal";
   if (isUnreachable(err)) return "unreachable";
   const w = waitErrorIn(err);
@@ -335,9 +428,11 @@ export function failureKind(err: unknown): FailureKind {
 /**
  * What each kind of failed mark does (Go fail): whether the launch is refused,
  * and how long the table is then not asked about (Infinity: for the marker's
- * life; 0: the next mark asks again).
+ * life; 0: the next mark asks again). An outright rejection of the credentials
+ * skips every table of the table's partition, not only its own (fail).
  */
 export const FAILURE_EFFECTS: Readonly<Record<FailureKind, { refuses: boolean; skipMs: number }>> = {
+  rejected: { refuses: false, skipMs: Infinity },
   refusal: { refuses: false, skipMs: Infinity },
   unreachable: { refuses: false, skipMs: UNREACHABLE_FOR_MS },
   teardown: { refuses: true, skipMs: 0 },
@@ -500,8 +595,17 @@ export class LifecycleMarker {
   private readonly now: () => number;
   private readonly sleepFn?: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly callTimeoutMs: number;
-  /** The tables (by region) the identity was refused: none is asked again. */
+  /**
+   * The tables (by region) the identity was refused, or whose region alone
+   * rejected its credentials: none is asked again.
+   */
   private readonly refused = new Set<string>();
+  /**
+   * The partitions in which a table rejected the credentials outright (Go
+   * rejected, who|partition: PARTITION_WIDE_REJECTIONS): no table of one is
+   * asked again. Another partition's tables still are.
+   */
+  private readonly rejected = new Set<string>();
   /** No table is asked: there is no client to mark with. */
   private refusedAll = false;
   /** The tables (by region) a mark could not reach, each with when it may be asked again. */
@@ -592,9 +696,18 @@ export class LifecycleMarker {
     return undefined;
   }
 
-  /** Whether region's table is not to be asked now: refused, or unreachable within the window (Go isSkipped). */
+  /**
+   * Whether region's table is not to be asked now: refused, in a partition
+   * that rejected the credentials, or unreachable within the window (Go
+   * isSkipped).
+   */
   private skipped(region: string, now: number): boolean {
-    return this.refusedAll || this.refused.has(region) || now < (this.unreachable.get(region) ?? -Infinity);
+    return (
+      this.refusedAll ||
+      this.refused.has(region) ||
+      this.rejected.has(partitionOf(region)) ||
+      now < (this.unreachable.get(region) ?? -Infinity)
+    );
   }
 
   /**
@@ -750,8 +863,10 @@ export class LifecycleMarker {
 
   /**
    * Records a failed mark of scope (Go fail), and returns the refusal when a
-   * teardown made it give up. No more marks of its table after a refusal
-   * (other tables are still marked), none for UNREACHABLE_FOR_MS after it
+   * teardown made it give up. No more marks of its table after a refusal or a
+   * rejection by its region alone (other tables are still marked), none of
+   * any table of its partition after an outright rejection of the credentials
+   * (another partition's still are), none for UNREACHABLE_FOR_MS after it
    * could not be reached, and one line per kind of failure and table region.
    * A teardown's refusal reaches the caller as the launch's rejection, so its
    * line is debug; every other kind is a warning, and the launch goes on.
@@ -764,7 +879,13 @@ export class LifecycleMarker {
     const region = tableRegion(scope);
     const kind = failureKind(err);
     const effect = FAILURE_EFFECTS[kind];
-    if (effect.skipMs === Infinity) this.refused.add(region);
+    const partition = partitionOf(region);
+    // An outright rejection reaches its partition's tables, never another
+    // partition's, which never knew the credentials. A region's own
+    // rejection, or an outright one by a table whose region names no
+    // partition, is that table's alone, as a refusal is.
+    if (kind === "rejected" && credentialRejection(err)?.partitionWide && partition !== "") this.rejected.add(partition);
+    else if (effect.skipMs === Infinity) this.refused.add(region);
     else if (effect.skipMs > 0) this.unreachable.set(region, this.now() + effect.skipMs);
     const w = waitErrorIn(err);
     const refused =
@@ -802,6 +923,26 @@ function failureLine(kind: FailureKind, scope: string, err: unknown, sleptMs: nu
   const msg = err instanceof Error ? err.message : String(err);
   const table = `DynamoDB table ${TABLE_NAME} in ${tableRegion(scope)}`;
   switch (kind) {
+    case "rejected": {
+      const r = credentialRejection(err)!;
+      if (!r.partitionWide) {
+        return (
+          `lifecyclemark: could not mark spawn active in ${where(scope)}: the region does not know these credentials ` +
+          `(${r.code}): ${msg}. No permission fixes that: it may be an opt-in region this account has not enabled, the ` +
+          "credentials may carry a session token from the global STS endpoint, which opt-in regions do not accept, or " +
+          "they may be another partition's. This provider does not ask that table again, so what it launches there is " +
+          `not recorded in the lease, and not fenced from a teardown; other regions are still marked. (${table})`
+        );
+      }
+      const p = partitionOf(tableRegion(scope));
+      return (
+        `lifecyclemark: could not mark spawn active in ${where(scope)}: AWS rejected these credentials (${r.code}): ` +
+        `${msg}. No permission fixes that: they are expired, or their requests are not signed as their key signs. ` +
+        `This provider does not ask ${p ? `any table in the ${p} partition` : "that table"} again, so what it launches ` +
+        "is not recorded in the lease, and not fenced from a teardown. Renew them: a provider's credentials are fixed, " +
+        `so a provider made with fresh ones marks again. (${table})`
+      );
+    }
     case "refusal":
       return (
         `lifecyclemark: could not mark spawn active in ${where(scope)} in the shared-account lifecycle lease (${table}): ` +
